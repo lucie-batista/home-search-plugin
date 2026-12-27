@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { removeProtected } from "../src/fair-housing";
 import { QuotaSpentError } from "../src/providers/rentcast";
-import { addressKey, dedupe, rank, searchHomes, suggestRelaxations } from "../src/search";
+import { addressKey, dedupe, onePerBuilding, rank, searchHomes, suggestRelaxations } from "../src/search";
 import type { Home, ListingProvider } from "../src/types";
 import { home, NOW, request } from "./homes";
 
@@ -58,6 +58,13 @@ describe("ranking", () => {
   });
 });
 
+test("shows one home per building and counts the rest", () => {
+  const homes = [1, 2, 3].map((n) => home({ id: `u${n}`, address: `10 Example St #${n}, Austin, TX` }));
+  const other = home({ id: "z", address: "99 Other Rd, Austin, TX" });
+  const shown = onePerBuilding(rank([...homes, other], request(), NOW));
+  expect(shown.map((m) => [m.home.id, m.moreInBuilding])).toEqual([["u1", 2], ["z", 0]]);
+});
+
 describe("no dead ends", () => {
   test("says what relaxing one requirement gains", () => {
     const homes = [home({ price: 2110 }), home({ price: 2190 }), home({ price: 2600, beds: 1 })];
@@ -89,6 +96,7 @@ describe("sources", () => {
   test("explains a used-up allowance", async () => {
     const outcome = await searchHomes(request(), [provider(new QuotaSpentError(), "RentCast")], NOW);
     expect(outcome.notes[0]).toContain("allowance is used up");
+    expect(outcome.searched).toBe(false);
   });
 });
 

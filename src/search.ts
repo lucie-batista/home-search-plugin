@@ -14,6 +14,8 @@ export interface Match {
   stale: boolean;
   /** The main thing to weigh up, in one sentence. */
   tradeoff: string;
+  /** Other matching units in the same building, left out to keep results varied. */
+  moreInBuilding: number;
 }
 
 export interface SearchOutcome {
@@ -22,6 +24,8 @@ export interface SearchOutcome {
   totalMatches: number;
   suggestions: string[];
   notes: string[];
+  /** False when no source could be asked, so "no homes" would be untrue. */
+  searched: boolean;
 }
 
 const SUFFIXES: Record<string, string> = {
@@ -29,19 +33,35 @@ const SUFFIXES: Record<string, string> = {
   court: "ct", parkway: "pkwy", terrace: "ter", north: "n", south: "s", east: "e", west: "w",
 };
 
-/** The same home written differently gives the same key; a different unit does not. */
-export function addressKey(home: Pick<Home, "address" | "city" | "beds">): string {
+function streetKey(home: Pick<Home, "address" | "city">): string {
   const lower = home.address.toLowerCase();
   const cityAt = lower.lastIndexOf(`, ${home.city.toLowerCase()}`);
-  const street = (cityAt > 0 ? lower.slice(0, cityAt) : lower)
+  return (cityAt > 0 ? lower.slice(0, cityAt) : lower)
     .replace(/\b(apt|apartment|unit|suite|ste)\b\.?|#/g, " ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .split(" ")
     .map((word) => SUFFIXES[word] ?? word)
     .join(" ");
+}
+
+/** The same home written differently gives the same key; a different unit does not. */
+export function addressKey(home: Pick<Home, "address" | "city" | "beds">): string {
   // Buildings listed without a unit use one address for every floor plan.
-  return `${street}|${home.city.toLowerCase()}|${home.beds}`;
+  return `${streetKey(home)}|${home.city.toLowerCase()}|${home.beds}`;
+}
+
+/** Keeps the best match in each building, so five results are five places to consider. */
+export function onePerBuilding(matches: Match[]): Match[] {
+  const buildings = new Map<string, Match>();
+  for (const match of matches) {
+    // House number and the start of the street name, before any unit.
+    const key = streetKey(match.home).split(" ").slice(0, 3).join(" ");
+    const best = buildings.get(key);
+    if (best) best.moreInBuilding += 1;
+    else buildings.set(key, { ...match, moreInBuilding: 0 });
+  }
+  return [...buildings.values()];
 }
 
 export function dedupe(homes: Home[]): Home[] {
@@ -82,7 +102,7 @@ export function rank(homes: Home[], request: SearchRequest, now: Date): Match[] 
       const niceToHaves = evaluate(home, request.niceToHaves, now);
       const days = daysListed(home, now);
       const stale = days !== null && days > STALE_DAYS[home.mode];
-      return { home, mustHaves, niceToHaves, daysListed: days, stale, tradeoff: describeTradeoff(mustHaves, niceToHaves, stale, days) };
+      return { home, mustHaves, niceToHaves, daysListed: days, stale, tradeoff: describeTradeoff(mustHaves, niceToHaves, stale, days), moreInBuilding: 0 };
     })
     .filter((m) => count(m.mustHaves, "fail") === 0)
     .sort(
@@ -166,10 +186,11 @@ export async function searchHomes(request: SearchRequest, providers: ListingProv
     const matches = rank(dedupe(homes), request, now);
     if (matches.length) {
       return {
-        matches: matches.slice(0, MAX_RESULTS),
+        matches: onePerBuilding(matches).slice(0, MAX_RESULTS),
         totalMatches: matches.length,
         suggestions: matches.length < 3 ? suggestRelaxations(dedupe(homes), request, now) : [],
         notes,
+        searched: true,
       };
     }
   }
@@ -179,5 +200,5 @@ export async function searchHomes(request: SearchRequest, providers: ListingProv
   if (!suggestions.length && working && looser) {
     suggestions = suggestRelaxations(dedupe((await ask(working, looser)) ?? []), request, now);
   }
-  return { matches: [], totalMatches: 0, suggestions, notes };
+  return { matches: [], totalMatches: 0, suggestions, notes, searched: working !== undefined };
 }

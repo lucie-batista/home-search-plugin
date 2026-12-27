@@ -34,12 +34,13 @@ async function servePhoto(id: string, storage: Storage, fetchFn: typeof fetch): 
   const url = await storage.photo(id);
   if (!url) return notFound();
   const photo = await fetchFn(url, { signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  // Some listing sites send the unofficial "image/jpg".
   const type = photo?.headers.get("content-type") ?? "";
   const tooBig = Number(photo?.headers.get("content-length") ?? 0) > MAX_PHOTO_BYTES;
-  if (!photo?.ok || tooBig || !/^image\/(jpeg|png|webp|gif|avif)\b/i.test(type)) return notFound();
+  if (!photo?.ok || tooBig || !/^image\/(jpe?g|png|webp|gif|avif)\b/i.test(type)) return notFound();
   return new Response(photo.body, {
     headers: {
-      "content-type": type,
+      "content-type": type.replace("image/jpg", "image/jpeg"),
       "cache-control": "private, max-age=3600",
       "x-content-type-options": "nosniff",
       "cross-origin-resource-policy": "cross-origin",

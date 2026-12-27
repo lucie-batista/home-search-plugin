@@ -26,12 +26,12 @@ export const resultsHtml = `<!doctype html>
   h2 { font-size: 1rem; margin: 0; }
   p { margin: 4px 0 0; }
   .muted { color: var(--muted); }
-  article { padding: 16px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 168px 1fr; gap: 4px 16px; }
+  article { padding: 14px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 168px 1fr; gap: 4px 16px; }
   .photo { width: 168px; height: 126px; border-radius: 8px; object-fit: cover; background: var(--fill); }
   .nophoto { display: grid; place-items: center; text-align: center; font-size: .85rem; color: var(--muted); }
   .price { font-weight: 600; font-size: 1.1rem; margin: 0; }
-  ul { list-style: none; margin: 10px 0 0; padding: 0; }
-  li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 4px 0; }
+  ul { list-style: none; margin: 4px 0 0; padding: 0; }
+  li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 3px 0; }
   .pass { color: var(--pass); } .fail { color: var(--fail); } .unknown { color: var(--unknown); }
   .quote { grid-column: 1 / -1; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
@@ -105,8 +105,12 @@ export const resultsHtml = `<!doctype html>
 
     const criteria = [...home.mustHaves, ...home.niceToHaves.map((c) => ({ ...c, label: c.label + " (nice to have)" }))];
     if (criteria.length) {
+      // Plain passes share one line. Anything with evidence or doubt gets its own.
+      const plain = criteria.filter((c) => c.status === "pass" && !c.evidence);
+      const detailed = criteria.filter((c) => !plain.includes(c));
+      if (plain.length) add(body, "p", "✓ " + plain.map((c) => c.label).join(" · "), "pass small");
       const list = add(body, "ul");
-      for (const c of criteria) {
+      for (const c of detailed) {
         const row = add(list, "li");
         add(row, "span", c.label);
         add(row, "span", STATUS[c.status], c.status);
@@ -117,13 +121,17 @@ export const resultsHtml = `<!doctype html>
     const actions = add(body, "div", "", "actions");
     if (home.listingUrl) openButton(actions, "View listing", home.listingUrl, "View listing for " + home.address);
     openButton(actions, "Map", home.mapUrl, "Open a map of " + home.address);
+    const n = home.moreInBuilding;
+    if (n) add(body, "p", n + " more matching " + (n === 1 ? "unit" : "units") + " in this building", "small muted");
     add(body, "p", listedText(home) + " · From " + home.source, home.stale ? "small unknown" : "small muted");
   }
 
   function render(data) {
     root.replaceChildren();
     const verb = data.mode === "rent" ? "to rent" : "for sale";
-    if (!data.homes.length) {
+    if (!data.searched) {
+      add(root, "h1", "This search could not run");
+    } else if (!data.homes.length) {
       add(root, "h1", "No homes " + verb + " in " + data.location + " met every must-have");
     } else {
       const more = data.totalMatches > data.homes.length ? "Top " + data.homes.length + " of " + data.totalMatches + " matches " : "Homes ";

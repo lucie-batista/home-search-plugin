@@ -93,6 +93,8 @@ test("serves only photos that came from a search, and only images", async () => 
 
   fetchFn.mockImplementation(async () => new Response("x", { headers: { "content-type": "image/jpeg" } }));
   expect((await get(path)).status).toBe(200);
+  fetchFn.mockImplementation(async () => new Response("x", { headers: { "content-type": "image/jpg" } }));
+  expect((await get(path)).headers.get("content-type")).toBe("image/jpeg");
   fetchFn.mockImplementation(async () => new Response("<script>", { headers: { "content-type": "text/html" } }));
   expect((await get(path)).status).toBe(404);
   expect((await get(`/photo/${"0".repeat(64)}`)).status).toBe(404);

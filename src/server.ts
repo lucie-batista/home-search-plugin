@@ -7,7 +7,7 @@ import { type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v1.html";
+export const RESULTS_URI = "ui://homes/results-v2.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
 export interface Deps {
@@ -60,12 +60,14 @@ const outputSchema = z.object({
       daysListed: z.number().nullable(),
       stale: z.boolean(),
       tradeoff: z.string(),
+      moreInBuilding: z.number(),
       mustHaves: z.array(criterionSchema),
       niceToHaves: z.array(criterionSchema),
     }),
   ),
   suggestions: z.array(z.string()),
   notes: z.array(z.string()),
+  searched: z.boolean(),
 });
 
 export type SearchOutput = z.infer<typeof outputSchema>;
@@ -100,6 +102,9 @@ async function present({ home, ...match }: Match, deps: Deps): Promise<SearchOut
 
 /** Tells ChatGPT how to talk about results it can already see in structured form. */
 function guidance(output: SearchOutput): string {
+  if (!output.searched) {
+    return `The search could not run. ${output.notes.join(" ")} Tell the user this plainly. Do not say there are no homes, and do not invent any.`;
+  }
   if (!output.homes.length) {
     return [
       `No homes in ${output.location} met every must-have.`,
@@ -178,6 +183,7 @@ export function createServer(deps: Deps): McpServer {
         totalMatches: outcome.totalMatches,
         homes: await Promise.all(outcome.matches.map((match) => present(match, deps))),
         suggestions: outcome.suggestions,
+        searched: outcome.searched,
         notes: [
           ...outcome.notes,
           ...(removed.length
