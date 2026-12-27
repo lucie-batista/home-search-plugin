@@ -20,9 +20,20 @@ describe("petPolicy", () => {
   });
 
   test("reads amenity lists and keeps the quote", () => {
-    expect(petPolicy(text(null, ["Pets: cats, small dogs"]), "dogs")).toEqual({
-      status: "pass", evidence: "Pets: cats, small dogs",
+    expect(petPolicy(text(null, ["Pets: cats, small dogs"]), "cats")).toEqual({
+      status: "pass", evidence: "Pets: cats, small dogs", limit: null,
     });
+  });
+
+  test.each([
+    ["Pets: cats, small dogs", "pass", "Small dogs only"],
+    ["Pet friendly. No large dogs.", "pass", "Small dogs only"],
+    ["No large dogs.", "unknown", "Small dogs only"],
+    ["Dogs allowed up to 40 lbs.", "pass", "Weight limit of 40 lb"],
+    ["Dogs welcome. Breed restrictions apply.", "pass", "Breed restrictions"],
+    ["Dogs welcome.", "pass", null],
+  ] as const)("limits on dogs: %s", (description, status, limit) => {
+    expect(petPolicy(text(description), "dogs")).toMatchObject({ status, limit });
   });
 });
 
@@ -34,6 +45,12 @@ describe("mentions", () => {
     ["Parking is not included.", ["parking"], "fail"],
     ["No fee. Parking included.", ["parking"], "pass"],
     ["No fee, parking included.", ["parking"], "pass"],
+    ["No fee parking included.", ["parking"], "pass"],
+    ["No private balcony.", ["balcony"], "fail"],
+    ["The unit does not have a balcony.", ["balcony"], "fail"],
+    ["Laundry hookup", ["laundry"], "unknown"],
+    ["Washer and dryer connections add convenience.", ["washer"], "unknown"],
+    ["Laundry hookup in unit. Laundry room downstairs.", ["laundry"], "pass"],
     ["Close to shops.", ["parking"], "unknown"],
     ["Elevated ceilings.", ["elevator"], "unknown"],
   ] as const)("%s", (description, terms, status) => {

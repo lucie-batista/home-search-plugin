@@ -1,10 +1,8 @@
 import { type Criteria, daysListed, evaluate } from "./criteria";
 import { QuotaSpentError } from "./providers/rentcast";
-import type { CriterionResult, Home, ListingProvider, SearchRequest } from "./types";
+import { type CriterionResult, type Home, type ListingProvider, type ProviderResult, type SearchRequest, STALE_DAYS } from "./types";
 
 export const MAX_RESULTS = 5;
-/** Past this age an "active" listing may be gone. Rentals turn over faster than sales. */
-const STALE_DAYS = { rent: 90, buy: 180 } as const;
 
 export interface Match {
   home: Home;
@@ -22,6 +20,8 @@ export interface SearchOutcome {
   matches: Match[];
   /** Homes that fit, including those not shown. */
   totalMatches: number;
+  /** False when sources had more homes than we checked, so there may be more matches. */
+  complete: boolean;
   suggestions: string[];
   notes: string[];
   /** False when no source could be asked, so "no homes" would be untrue. */
@@ -86,6 +86,8 @@ function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stal
   const open = unknown.length ? `Not confirmed: ${list(unknown.map((r) => r.label))}.` : "";
   if (stale) return `Listed ${days} days ago, so confirm it is still available. ${open}`.trim();
   if (open) return `${open} Ask before you visit.`;
+  const limits = [...must, ...nice].filter((r) => r.status === "pass" && r.note).map((r) => r.note);
+  if (limits.length) return `Fits, with a condition: ${limits.join("; ").toLowerCase()}.`;
   if (missed.length) return `Meets every must-have, but not ${list(missed.map((r) => r.label))}.`;
   if (unsure.length) return `Meets every must-have. The listing does not say about ${list(unsure.map((r) => r.label))}.`;
   return must.length + nice.length ? "Meets everything you asked for." : "Fits your location.";
@@ -150,12 +152,12 @@ export function suggestRelaxations(homes: Home[], request: SearchRequest, now: D
 }
 
 /** Sources filter on these, so near misses only appear if we ask more broadly. */
-function loosen(request: SearchRequest): SearchRequest | null {
+function loosen(request: SearchRequest): SearchRequest {
   const m = request.mustHaves;
   const mustHaves: Criteria = { ...m };
   if (m.max_price !== undefined) mustHaves.max_price = Math.round(m.max_price * 1.25);
   if (m.min_beds) mustHaves.min_beds = m.min_beds - 1;
-  return m.max_price !== undefined || m.min_beds ? { ...request, mustHaves } : null;
+  return { ...request, mustHaves, includeOld: true };
 }
 
 /** Tries each source in order and stops at the first with a match. */
@@ -164,7 +166,7 @@ export async function searchHomes(request: SearchRequest, providers: ListingProv
   const seen: Home[] = [];
   let working: ListingProvider | undefined;
 
-  const ask = async (provider: ListingProvider, query: SearchRequest): Promise<Home[] | null> => {
+  const ask = async (provider: ListingProvider, query: SearchRequest): Promise<ProviderResult | null> => {
     try {
       return await provider.search(query);
     } catch (error) {
@@ -178,27 +180,37 @@ export async function searchHomes(request: SearchRequest, providers: ListingProv
     }
   };
 
+  /** The outcome if these homes contain a match, judged by what the user actually asked for. */
+  const outcome = (result: ProviderResult): SearchOutcome | null => {
+    const homes = dedupe(result.homes);
+    const matches = rank(homes, request, now);
+    if (!matches.length) return null;
+    return {
+      matches: onePerBuilding(matches).slice(0, MAX_RESULTS),
+      totalMatches: matches.length,
+      complete: result.complete,
+      suggestions: matches.length < 3 ? suggestRelaxations(homes, request, now) : [],
+      notes: result.note ? [...notes, result.note] : notes,
+      searched: true,
+    };
+  };
+
   for (const provider of providers.filter((p) => p.modes.includes(request.mode))) {
-    const homes = await ask(provider, request);
-    if (!homes) continue;
+    const result = await ask(provider, request);
+    if (!result) continue;
     working ??= provider;
-    seen.push(...homes);
-    const matches = rank(dedupe(homes), request, now);
-    if (matches.length) {
-      return {
-        matches: onePerBuilding(matches).slice(0, MAX_RESULTS),
-        totalMatches: matches.length,
-        suggestions: matches.length < 3 ? suggestRelaxations(dedupe(homes), request, now) : [],
-        notes,
-        searched: true,
-      };
-    }
+    seen.push(...result.homes);
+    const found = outcome(result);
+    if (found) return found;
   }
 
   let suggestions = suggestRelaxations(dedupe(seen), request, now);
-  const looser = loosen(request);
-  if (!suggestions.length && working && looser) {
-    suggestions = suggestRelaxations(dedupe((await ask(working, looser)) ?? []), request, now);
+  if (!suggestions.length && working) {
+    const wider = await ask(working, loosen(request));
+    // Asking more broadly also brings back older listings, and one may fit as it is.
+    const found = wider && outcome(wider);
+    if (found) return found;
+    suggestions = suggestRelaxations(dedupe(wider?.homes ?? []), request, now);
   }
-  return { matches: [], totalMatches: 0, suggestions, notes, searched: working !== undefined };
+  return { matches: [], totalMatches: 0, complete: true, suggestions, notes, searched: working !== undefined };
 }

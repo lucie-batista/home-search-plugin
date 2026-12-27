@@ -7,9 +7,11 @@ import type { CriterionStatus, Home } from "./types";
 interface TextFact {
   status: CriterionStatus;
   evidence: string | null;
+  /** A condition on a pass, such as "Small dogs only". */
+  limit: string | null;
 }
 
-const UNKNOWN: TextFact = { status: "unknown", evidence: null };
+const UNKNOWN: TextFact = { status: "unknown", evidence: null, limit: null };
 const MAX_QUOTE = 160;
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26,8 +28,11 @@ function quote(passage: string, at: number): string {
   return `${start > 0 ? "…" : ""}${cut.trim()}${start + MAX_QUOTE < passage.length ? "…" : ""}`;
 }
 
-const NEGATED_BEFORE = /\b(no|not|without|never|lacks?|cannot|can't|isn't|aren't|don't|doesn't)\b[^,;:]{0,20}$/i;
+// "no balcony" and "no private balcony", but not "no fee parking included".
+const NEGATED_BEFORE = /\b(?:no|without|lacks?)\s+(?:(?!fees?\b|broker\b)[\w-]+\s+)?$|\b(?:not|never|cannot|\w+n't)\b[^,;:]{0,20}$/i;
 const NEGATED_AFTER = /^[^,;:.]{0,15}\b(not|isn't|aren't|unavailable|prohibited)\b/i;
+// "Laundry hookup" and "washer connections" are not laundry.
+const ONLY_CONNECTIONS = /^[\s\w/-]{0,14}\b(?:hook-?ups?|connections?)\b/i;
 
 /** Looks for any of the terms as whole words. */
 export function mentions(home: Pick<Home, "features" | "description">, terms: string[]): TextFact {
@@ -37,26 +42,45 @@ export function mentions(home: Pick<Home, "features" | "description">, terms: st
     "i",
   );
   let denied: TextFact | null = null;
+  let doubtful: TextFact | null = null;
   for (const passage of passages(home)) {
     const match = pattern.exec(passage);
     if (!match) continue;
     const evidence = quote(passage, match.index);
     const before = passage.slice(0, match.index);
     const after = passage.slice(match.index + match[0].length);
-    if (NEGATED_BEFORE.test(before) || NEGATED_AFTER.test(after)) denied ??= { status: "fail", evidence };
-    else return { status: "pass", evidence };
+    if (NEGATED_BEFORE.test(before) || NEGATED_AFTER.test(after)) denied ??= { status: "fail", evidence, limit: null };
+    else if (ONLY_CONNECTIONS.test(after)) doubtful ??= { status: "unknown", evidence, limit: null };
+    else return { status: "pass", evidence, limit: null };
   }
-  return denied ?? UNKNOWN;
+  return denied ?? doubtful ?? UNKNOWN;
 }
 
 const PETS_DENIED = /\bno (pets|animals)\b|\bpets?\b[^.;]{0,12}\bnot (allowed|permitted|accepted)|\bpets?:\s*(no|none)\b|\bservice animals only\b/i;
 const PETS_CONDITIONAL = /\bpets?\b[^.;]{0,40}\b(case[- ]by[- ]case|negotiable|upon approval|with approval|considered)\b/i;
 const PETS_ALLOWED = /\bpets?[\s-]+(friendly|allowed|ok|okay|welcome|permitted)\b|\bpets are (welcome|allowed|ok)\b/i;
 
+const DOG_LIMITS: [RegExp, (match: RegExpExecArray) => string][] = [
+  [/\bsmall (?:dogs?|pets?|breeds?)\b|\bno (?:large|big) (?:dogs?|pets?|breeds?)\b/i, () => "Small dogs only"],
+  [/\b(?:pets?|dogs?)\b[^.;]{0,40}?\b(\d{2,3})\s?(?:lbs?|pounds?)\b/i, (m) => `Weight limit of ${m[1]} lb`],
+  [/\bbreed restrictions?\b|\brestricted breeds?\b/i, () => "Breed restrictions"],
+];
+
+/** Finds a size, weight or breed limit, wherever the listing mentions it. */
+function dogLimit(all: string[]): { limit: string; evidence: string } | null {
+  for (const [pattern, describe] of DOG_LIMITS) {
+    for (const passage of all) {
+      const match = pattern.exec(passage);
+      if (match) return { limit: describe(match), evidence: quote(passage, match.index) };
+    }
+  }
+  return null;
+}
+
 export function petPolicy(home: Pick<Home, "features" | "description">, pet: "dogs" | "cats"): TextFact {
   const one = pet.slice(0, -1);
   const other = pet === "dogs" ? "cats?" : "dogs?";
-  const denied = new RegExp(`\\bno (large |big )?${one}s?\\b|\\b${one}s?\\b[^.;,]{0,12}\\bnot (allowed|permitted|accepted)|\\b${other} only\\b`, "i");
+  const denied = new RegExp(`\\bno ${one}s?\\b|\\b${one}s?\\b[^.;,]{0,12}\\bnot (allowed|permitted|accepted)|\\b${other} only\\b`, "i");
   const allowed = new RegExp(`\\b${one}s?[\\s-]+(friendly|allowed|ok|okay|welcome|permitted)\\b|\\bpets?:[^.;]*\\b${one}s?\\b`, "i");
 
   // A restriction anywhere outweighs a general "pet friendly" elsewhere.
@@ -68,13 +92,17 @@ export function petPolicy(home: Pick<Home, "features" | "description">, pet: "do
     [PETS_ALLOWED, "pass"],
   ];
   const all = passages(home);
+  const limited = pet === "dogs" ? dogLimit(all) : null;
   for (const [pattern, status] of rules) {
     for (const passage of all) {
       const match = pattern.exec(passage);
-      if (match) return { status, evidence: quote(passage, match.index) };
+      if (!match) continue;
+      if (status === "pass" && limited) return { status, ...limited };
+      return { status, evidence: quote(passage, match.index), limit: null };
     }
   }
-  return UNKNOWN;
+  // "No large dogs" alone suggests small ones are fine, but does not say so.
+  return limited ? { status: "unknown", ...limited } : UNKNOWN;
 }
 
 /** Why an advertised rent may not be for the whole home, or null if it looks fine. */

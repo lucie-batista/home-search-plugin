@@ -1,6 +1,7 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
-import { housingFeed, type LoadJson } from "./providers/housingfeed";
+import { housingFeed } from "./providers/housingfeed";
 import { rentCast } from "./providers/rentcast";
+import type { LoadJson } from "./providers/rows";
 import { createServer } from "./server";
 
 export interface Secrets {

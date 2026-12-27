@@ -114,8 +114,8 @@ export function evaluate(home: Home, criteria: Criteria, now: Date): CriterionRe
     compare("max_days_listed", `Listed in the last ${max} days`, daysListed(home, now), (n) => n <= max);
   }
   for (const pet of c.pets ?? []) {
-    const { status, evidence } = petPolicy(home, pet);
-    add(`pets:${pet}`, `Allows ${pet}`, status, status === "unknown" ? null : status === "pass", evidence);
+    const { status, evidence, limit } = petPolicy(home, pet);
+    add(`pets:${pet}`, `Allows ${pet}`, status, status === "unknown" ? null : status === "pass", evidence, limit);
   }
   for (const { label, terms } of c.features ?? []) {
     const { status, evidence } = mentions(home, terms);

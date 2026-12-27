@@ -6,7 +6,7 @@ import type { Home, ListingProvider } from "../src/types";
 import { home, NOW, request } from "./homes";
 
 const provider = (homes: Home[] | Error, name: Home["source"] = "HousingFeed"): ListingProvider => ({
-  name, modes: ["rent"], search: vi.fn(async () => { if (homes instanceof Error) throw homes; return homes; }),
+  name, modes: ["rent"], search: vi.fn(async () => { if (homes instanceof Error) throw homes; return { homes, complete: true }; }),
 });
 
 describe("duplicates", () => {
@@ -74,10 +74,23 @@ describe("no dead ends", () => {
 
   test("asks more broadly only when nothing was found", async () => {
     const source = provider([]);
-    source.search = vi.fn(async (r) => (r.mustHaves.max_price === 2000 ? [] : [home({ price: 2300 })]));
+    source.search = vi.fn(async (r) => ({ homes: r.includeOld ? [home({ price: 2300 })] : [], complete: true }));
     const outcome = await searchHomes(request({ mustHaves: { max_price: 2000 } }), [source], NOW);
     expect(outcome).toMatchObject({ matches: [], suggestions: ["Raising your maximum to $2,300 adds 1 home."] });
   });
+});
+
+test("an older home that fits is shown rather than nothing", async () => {
+  const old = home({ id: "old", listedDate: "2025-01-01T00:00:00Z" });
+  const source = provider([]);
+  source.search = vi.fn(async (r) => ({ homes: r.includeOld ? [old] : [], complete: true }));
+  const outcome = await searchHomes(request(), [source], NOW);
+  expect(outcome.matches[0]).toMatchObject({ home: { id: "old" }, stale: true });
+});
+
+test("a limit on a pass is not described as a perfect match", () => {
+  const [match] = rank([home({ features: ["Pets: cats, small dogs"] })], request({ mustHaves: { pets: ["dogs"] } }), NOW);
+  expect(match?.tradeoff).toBe("Fits, with a condition: small dogs only.");
 });
 
 describe("sources", () => {

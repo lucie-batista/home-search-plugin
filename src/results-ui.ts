@@ -21,7 +21,7 @@ export const resultsHtml = `<!doctype html>
     --pass: light-dark(#176b3a, #7fd6a2); --fail: light-dark(#a32020, #ff9d9d); --unknown: light-dark(#7a5200, #f0c36a);
   }
   body { margin: 0; color: var(--text); }
-  main { padding: 16px; }
+  main { padding: 24px 16px; }
   h1 { font-size: 1.05rem; margin: 0 0 12px; }
   h2 { font-size: 1rem; margin: 0; }
   p { margin: 4px 0 0; }
@@ -90,7 +90,7 @@ export const resultsHtml = `<!doctype html>
     const card = add(root, "article");
     addPhoto(card, home);
     const body = add(card, "div");
-    const price = home.price === null ? "Price unclear" : usd(home.price) + (mode === "rent" ? "/mo" : "");
+    const price = home.price === null ? "Price unclear" : usd(home.price) + (home.priceMax ? " to " + usd(home.priceMax) : "") + (mode === "rent" ? "/mo" : "");
     add(body, "p", price, "price");
     add(body, "h2", home.address);
     const facts = [
@@ -113,9 +113,10 @@ export const resultsHtml = `<!doctype html>
       for (const c of detailed) {
         const row = add(list, "li");
         add(row, "span", c.label);
-        add(row, "span", STATUS[c.status], c.status);
+        const limited = c.status === "pass" && c.note;
+        add(row, "span", limited ? c.note : STATUS[c.status], limited ? "unknown" : c.status);
         if (c.evidence) add(row, "span", "Listing says: “" + c.evidence + "”", "quote");
-        if (c.note) add(row, "span", c.note, "quote");
+        if (c.note && !limited) add(row, "span", c.note, "quote");
       }
     }
     const actions = add(body, "div", "", "actions");
@@ -134,7 +135,7 @@ export const resultsHtml = `<!doctype html>
     } else if (!data.homes.length) {
       add(root, "h1", "No homes " + verb + " in " + data.location + " met every must-have");
     } else {
-      const more = data.totalMatches > data.homes.length ? "Top " + data.homes.length + " of " + data.totalMatches + " matches " : "Homes ";
+      const more = data.totalMatches > data.homes.length ? "Top " + data.homes.length + " of " + data.totalMatches + (data.complete ? "" : "+") + " matches " : "Homes ";
       add(root, "h1", more + verb + " in " + data.location);
     }
     for (const home of data.homes) renderHome(home, data.mode);

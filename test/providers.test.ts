@@ -64,6 +64,20 @@ describe("RentCast", () => {
     expect(Object.fromEntries(query)).toMatchObject({ price: "*:500000", bedrooms: "3:*", propertyType: "Single Family", city: "Austin" });
   });
 
+  test("leaves out old listings unless asked, so they cannot fill the page", () => {
+    const age = (changes: object) => new URLSearchParams(rentCastPath(request({ mode: "buy", ...changes })).split("?")[1]).get("daysOld");
+    expect(age({})).toBe("*:180");
+    expect(age({ includeOld: true })).toBeNull();
+    expect(age({ mustHaves: { max_days_listed: 7 } })).toBe("*:7");
+  });
+
+  test("skips a malformed listing, but not a changed format", async () => {
+    const run = (rows: unknown) => rentCast("key", async () => true, async () => rows, vi.fn()).search(request({ mode: "buy" }));
+    expect((await run([sale, { id: 7 }])).homes).toHaveLength(1);
+    await expect(run([{ id: 7 }])).rejects.toThrow("unknown format");
+    await expect(run({ error: "no" })).rejects.toThrow("did not return a list");
+  });
+
   test("never sends a request once the allowance is used", async () => {
     const fetchFn = vi.fn();
     const provider = rentCast("key", async () => false, (_key, load) => load(), fetchFn);
@@ -74,7 +88,7 @@ describe("RentCast", () => {
   test("a cached answer uses none of the allowance", async () => {
     const reserve = vi.fn(async () => true);
     const provider = rentCast("key", reserve, async () => [sale], vi.fn());
-    expect(await provider.search(request({ mode: "buy" }))).toHaveLength(1);
+    expect((await provider.search(request({ mode: "buy" }))).homes).toHaveLength(1);
     expect(reserve).not.toHaveBeenCalled();
   });
 });

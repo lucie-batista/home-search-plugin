@@ -1,26 +1,21 @@
+import { z } from "zod";
 import { rentCaveat } from "../listing-text";
-import type { Home, ListingProvider, Mode, PropertyType, SearchRequest } from "../types";
-import type { LoadJson } from "./housingfeed";
+import { type Home, type ListingProvider, type Mode, type PropertyType, type SearchRequest, STALE_DAYS } from "../types";
+import { type LoadJson, parseRows } from "./rows";
+
+const text = z.string().nullish();
+const number = z.number().nullish();
 
 /** The fields we use from RentCast. It has no photos, description or listing link. */
-export interface RentCastListing {
-  id: string;
-  formattedAddress: string;
-  city: string;
-  state: string;
-  zipCode?: string | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  propertyType?: string | null;
-  bedrooms?: number | null;
-  bathrooms?: number | null;
-  squareFootage?: number | null;
-  yearBuilt?: number | null;
-  hoa?: { fee?: number | null } | null;
-  price?: number | null;
-  listedDate?: string | null;
-  lastSeenDate: string;
-}
+const listingSchema = z.object({
+  id: z.string(), formattedAddress: z.string(), city: z.string(), state: z.string(), zipCode: text,
+  latitude: number, longitude: number, propertyType: text,
+  bedrooms: number, bathrooms: number, squareFootage: number, yearBuilt: number,
+  hoa: z.object({ fee: number }).nullish(),
+  price: number, listedDate: text, lastSeenDate: z.string(),
+});
+
+export type RentCastListing = z.infer<typeof listingSchema>;
 
 const TYPES: Record<string, PropertyType> = {
   "Single Family": "house",
@@ -46,6 +41,7 @@ export function toHome(listing: RentCastListing, mode: Mode): Home | null {
     lat: listing.latitude ?? null,
     lng: listing.longitude ?? null,
     price: priceCaveat ? null : listing.price || null,
+    priceMax: null,
     priceCaveat,
     beds: listing.bedrooms ?? null,
     baths: listing.bathrooms ?? null,
@@ -67,16 +63,21 @@ const AREAS: Record<string, { latitude: string; longitude: string; radius: strin
   "queens,NY": { latitude: "40.7280", longitude: "-73.7950", radius: "6" },
 };
 
+/** The most one request can return. A smaller page costs the same. */
+const PAGE = 500;
+
 const range = (min?: number, max?: number) => `${min ?? "*"}:${max ?? "*"}`;
 
-export function rentCastPath({ mode, location, mustHaves: m }: SearchRequest): string {
+export function rentCastPath({ mode, location, mustHaves: m, includeOld }: SearchRequest): string {
   const city = /^manhattan$/i.test(location.city) ? "New York" : location.city;
   const params = new URLSearchParams({
     ...(AREAS[`${city.toLowerCase()},${location.state}`] ?? { city, state: location.state }),
     status: "Active",
-    // The most one request can return. A smaller page costs the same.
-    limit: "500",
+    limit: String(PAGE),
   });
+  // A page can fill up with sales listed years ago, hiding the ones still available.
+  const maxAge = m.max_days_listed ?? (includeOld ? undefined : STALE_DAYS[mode]);
+  if (maxAge !== undefined) params.set("daysOld", range(undefined, maxAge));
   if (m.min_price !== undefined || m.max_price !== undefined) params.set("price", range(m.min_price, m.max_price));
   if (m.min_beds !== undefined || m.max_beds !== undefined) params.set("bedrooms", range(m.min_beds, m.max_beds));
   if (m.min_baths !== undefined) params.set("bathrooms", range(m.min_baths));
@@ -105,7 +106,7 @@ export function rentCast(
     modes: ["rent", "buy"],
     async search(request) {
       const path = rentCastPath(request);
-      const listings = (await cached(`rentcast:${path}`, async () => {
+      const data = await cached(`rentcast:${path}`, async () => {
         if (!(await reserve())) throw new QuotaSpentError("RentCast allowance used");
         const response = await fetchFn(`https://api.rentcast.io/v1/${path}`, {
           headers: { "X-Api-Key": key },
@@ -113,11 +114,21 @@ export function rentCast(
         });
         if (response.status === 404) return [];
         if (!response.ok) throw new Error(`RentCast HTTP ${response.status}`);
-        return response.json();
-      })) as RentCastListing[];
-      return listings
-        .filter((listing) => listing.state === request.location.state)
-        .flatMap((listing) => toHome(listing, request.mode) ?? []);
+        const rows: unknown = await response.json();
+        // Checked before caching, so an error page is never saved for a day.
+        parseRows("RentCast", listingSchema, rows);
+        return rows;
+      });
+      const listings = parseRows("RentCast", listingSchema, data);
+      return {
+        homes: listings
+          .filter((listing) => listing.state === request.location.state)
+          .flatMap((listing) => toHome(listing, request.mode) ?? []),
+        complete: listings.length < PAGE,
+        ...(!request.includeOld && request.mustHaves.max_days_listed === undefined && {
+          note: `Only homes listed in the last ${STALE_DAYS[request.mode]} days were searched, because older listings are often gone.`,
+        }),
+      };
     },
   };
 }

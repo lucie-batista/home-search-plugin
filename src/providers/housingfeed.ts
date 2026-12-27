@@ -1,32 +1,24 @@
+import { z } from "zod";
 import { rentCaveat } from "../listing-text";
 import type { Home, ListingProvider, Location, PropertyType, SearchRequest } from "../types";
+import { type LoadJson, parseRows } from "./rows";
+
+const text = z.string().nullish();
+const number = z.number().nullish();
 
 /** The fields we use from HousingFeed's rentals API. */
-export interface HousingFeedListing {
-  id: string;
-  url?: string | null;
-  address?: string | null;
-  city?: string | null;
-  canonical_city?: string | null;
-  neighborhood?: string | null;
-  neighborhood_group?: string | null;
-  state?: string | null;
-  zip?: string | null;
-  lat?: number | null;
-  lng?: number | null;
-  rent_usd?: number | null;
-  rent_max?: number | null;
-  beds?: number | null;
-  baths?: number | null;
-  sqft_min?: number | null;
-  property_type?: string | null;
-  image?: string | null;
-  images?: string[] | null;
-  description?: string | null;
-  amenities?: string[] | null;
-  first_seen_at?: string | null;
-  last_seen_at: string;
-}
+const listingSchema = z.object({
+  id: z.string(),
+  url: text, address: text, city: text, canonical_city: text,
+  neighborhood: text, neighborhood_group: text, state: text, zip: text,
+  lat: number, lng: number, rent_usd: number, rent_max: number,
+  beds: number, baths: number, sqft_min: number,
+  property_type: text, image: text, images: z.array(z.string()).nullish(),
+  description: text, amenities: z.array(z.string()).nullish(),
+  first_seen_at: text, last_seen_at: z.string(),
+});
+
+export type HousingFeedListing = z.infer<typeof listingSchema>;
 
 const TYPES: Record<string, PropertyType> = {
   apartment: "apartment", house: "house", condo: "condo", townhouse: "townhouse", room: "room",
@@ -65,6 +57,7 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
     lat: listing.lat ?? null,
     lng: listing.lng ?? null,
     price: priceCaveat ? null : listing.rent_usd || null,
+    priceMax: !priceCaveat && listing.rent_max && listing.rent_max > (listing.rent_usd ?? 0) ? listing.rent_max : null,
     priceCaveat,
     beds: listing.beds ?? null,
     baths: listing.baths ?? null,
@@ -99,16 +92,13 @@ export function housingFeedInput({ location, mustHaves: m }: SearchRequest) {
   };
 }
 
-/** Fetches JSON for a request, usually from a cache. */
-export type LoadJson = (key: string, load: () => Promise<unknown>) => Promise<unknown>;
-
 export function housingFeed(token: string, cached: LoadJson, fetchFn: typeof fetch = fetch): ListingProvider {
   return {
     name: "HousingFeed",
     modes: ["rent"],
     async search(request) {
       const body = JSON.stringify(housingFeedInput(request));
-      const listings = (await cached(`housingfeed:${body}`, async () => {
+      const data = await cached(`housingfeed:${body}`, async () => {
         const response = await fetchFn(ENDPOINT, {
           method: "POST",
           headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -116,9 +106,16 @@ export function housingFeed(token: string, cached: LoadJson, fetchFn: typeof fet
           signal: AbortSignal.timeout(45_000),
         });
         if (!response.ok) throw new Error(`HousingFeed HTTP ${response.status}`);
-        return response.json();
-      })) as HousingFeedListing[];
-      return listings.flatMap((listing) => toHome(listing, request.location) ?? []);
+        const rows: unknown = await response.json();
+        // Checked before caching, so an error page is never saved for a day.
+        parseRows("HousingFeed", listingSchema, rows);
+        return rows;
+      });
+      const listings = parseRows("HousingFeed", listingSchema, data);
+      return {
+        homes: listings.flatMap((listing) => toHome(listing, request.location) ?? []),
+        complete: listings.length < MAX_LISTINGS,
+      };
     },
   };
 }

@@ -8,7 +8,7 @@ export function home(changes: Partial<Home> = {}): Home {
     id: "h1", mode: "rent", source: "HousingFeed",
     address: "10 Example St Apt 1, Austin, TX 78701", city: "Austin", state: "TX", zip: "78701",
     neighborhood: null, lat: 30.27, lng: -97.74,
-    price: 1800, priceCaveat: null, beds: 2, baths: 1, sqft: 900,
+    price: 1800, priceMax: null, priceCaveat: null, beds: 2, baths: 1, sqft: 900,
     propertyType: "apartment", yearBuilt: null, hoaMonthly: null,
     features: [], description: null, photoUrl: null, listingUrl: null,
     listedDate: "2026-12-20T00:00:00Z", lastSeen: "2026-12-27T03:00:00Z",

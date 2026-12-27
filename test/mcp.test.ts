@@ -64,7 +64,7 @@ test("a search returns checked homes with evidence", async () => {
     price: 1800, listingUrl: "https://landlord.example/1", tradeoff: "Meets everything you asked for.",
     mustHaves: [{ key: "max_price", status: "pass" }, { key: "pets:dogs", status: "pass", evidence: "Pet friendly." }],
   });
-  expect(result.content[0].text).toContain("Do not repeat the cards");
+  expect(result.content[0].text).toContain("Do not add headings, lists, tables");
 });
 
 test("the same search twice asks the source once", async () => {

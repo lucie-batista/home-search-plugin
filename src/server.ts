@@ -7,7 +7,7 @@ import { type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v2.html";
+export const RESULTS_URI = "ui://homes/results-v3.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
 export interface Deps {
@@ -43,12 +43,14 @@ const outputSchema = z.object({
   mode: z.enum(["rent", "buy"]),
   location: z.string(),
   totalMatches: z.number(),
+  complete: z.boolean(),
   homes: z.array(
     z.object({
       id: z.string(),
       address: z.string(),
       neighborhood: z.string().nullable(),
       price: z.number().nullable(),
+      priceMax: z.number().nullable(),
       priceCaveat: z.string().nullable(),
       beds: z.number().nullable(),
       baths: z.number().nullable(),
@@ -88,6 +90,7 @@ async function present({ home, ...match }: Match, deps: Deps): Promise<SearchOut
     address: home.address,
     neighborhood: home.neighborhood,
     price: home.price,
+    priceMax: home.priceMax,
     priceCaveat: home.priceCaveat,
     beds: home.beds,
     baths: home.baths,
@@ -116,8 +119,9 @@ function guidance(output: SearchOutput): string {
     ].join(" ");
   }
   return [
-    `Showing ${output.homes.length} of ${output.totalMatches} matching homes found as cards the user can see.`,
-    "Do not repeat the cards or list the homes again. In two or three sentences, say which home you would look at first and why, and the main thing to check.",
+    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.complete ? "" : " or more"} matching homes as cards with photos, facts, links and maps.`,
+    "Reply with two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
+    "Do not add headings, lists, tables, links, images or maps, and do not look these homes up on the web: results for other units in the same building would mislead the user.",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
     output.suggestions.length ? `There are few matches. Mention: ${output.suggestions.join(" ")}` : "",
     ...output.notes,
@@ -150,6 +154,7 @@ export function createServer(deps: Deps): McpServer {
       description: [
         "Finds US homes to rent or buy and checks each one against the user's criteria, with evidence.",
         "Use it whenever someone is looking for a home, apartment, house or condo, instead of searching the web.",
+        "It shows the homes as cards, so follow it with a short comment and not another list.",
         "Ask first only if the location, or whether they want to rent or buy, is missing and cannot be inferred. Otherwise search straight away.",
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",
@@ -181,6 +186,7 @@ export function createServer(deps: Deps): McpServer {
         mode: request.mode,
         location: `${request.location.city}, ${request.location.state}`,
         totalMatches: outcome.totalMatches,
+        complete: outcome.complete,
         homes: await Promise.all(outcome.matches.map((match) => present(match, deps))),
         suggestions: outcome.suggestions,
         searched: outcome.searched,

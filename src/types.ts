@@ -38,6 +38,8 @@ export interface Home {
   lng: number | null;
   /** Sale price, or rent per month for the whole home. */
   price: number | null;
+  /** Top of the range, when one listing covers several units. */
+  priceMax: number | null;
   /** Why the advertised price could not be trusted. */
   priceCaveat: string | null;
   beds: number | null;
@@ -64,11 +66,24 @@ export interface SearchRequest {
   location: Location;
   mustHaves: Criteria;
   niceToHaves: Criteria;
+  /** Also ask for listings old enough that they may be gone. */
+  includeOld?: boolean;
 }
+
+export interface ProviderResult {
+  homes: Home[];
+  /** False when the source had more homes than it returned. */
+  complete: boolean;
+  /** Anything the user should know about what was searched. */
+  note?: string;
+}
+
+/** Past this age an "active" listing may be gone. Rentals turn over faster than sales. */
+export const STALE_DAYS: Record<Mode, number> = { rent: 90, buy: 180 };
 
 /** A source of listings. Sources narrow by location and must-haves where they can. */
 export interface ListingProvider {
   name: Home["source"];
   modes: readonly Mode[];
-  search(request: SearchRequest): Promise<Home[]>;
+  search(request: SearchRequest): Promise<ProviderResult>;
 }
