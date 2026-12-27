@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: draft. Items marked **(verify)** are assumptions to test before relying on them.
+Status: building. Items marked **(verify)** are assumptions to test before relying on them. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -35,12 +35,25 @@ Data limits the product, so sources sit behind one `ListingProvider` interface a
 
 | Source | Role | Photos and description | Cost | Catch |
 |---|---|---|---|---|
-| HousingFeed Display Feed | Rentals in the demo cities | Yes | First month free from first public display, then from $99/mo **(verify)** | Rentals only, verified weekly, narrower coverage **(verify for our cities)** |
-| RentCast | Sales everywhere, rental fallback | No | 50 requests/mo free, then $0.20 each | Facts only |
+| HousingFeed rentals, through its self-serve Apify API | Rentals | Often | $5 of free usage a month, about 1,600 listings, then it pauses. No card | Licensed for prototypes, not public display, so the server sits behind a private link. Slow: 11 to 24 seconds uncached |
+| RentCast | Sales, rental fallback | No | 50 requests a month free, then **billed to a card with no hard stop** | Facts only. "Active" listings can be years old |
 | Unofficial Zillow APIs | Rejected | Yes | Cheap | Third-party scraped data with unclear display rights |
 | MLS feeds (e.g. Bridge) | The production answer, not used in v1 | Yes | Per MLS | Needs approval and brokerage ties |
 
-Day-one test: for each candidate city, count listings, share with photos and descriptions, and age. If HousingFeed coverage or terms fail, rentals fall back to RentCast.
+HousingFeed's Display Feed was the first choice, but it needs a sales conversation and costs from $99 a month. Its self-serve API carries the same kind of listing and works today.
+
+### What testing the data showed
+
+ChatGPT without this plugin can already list homes from the web. In our test its links went to general search pages. The plugin has to earn its place by checking each home against each requirement.
+
+| Found | Response |
+|---|---|
+| Homes in Ithaca returned for Brooklyn, with a Brooklyn zip code and coordinates | Drop homes whose own city contradicts the search |
+| "$1,300" rent that the description says is per bedroom ($2,600 in total) | Treat the price as unknown and quote the description |
+| Rentals whose link is a for-sale page | Drop them |
+| Sales marked active and seen today, but listed a median of 753 days ago in New York | Show the listing date, flag old ones, rank them lower |
+| A quarter of Austin sales are empty land | Drop land |
+| 1 of 500 New York rentals was a two-bedroom under $3,000 | Send filters to the source instead of filtering afterwards |
 
 ## Known data limits
 
@@ -81,14 +94,18 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 | Missing data for a must-have | Keep the home, mark unknown, rank below passes | Hiding it loses real options |
 | Ranking | Must-haves passed, then unknowns, then nice-to-haves | Explainable without a made-up score |
 | Duplicates | Normalized address plus unit; keep the newest record | Same address with different units is not a duplicate |
+| Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
+| Access | A long random code in the URL. Without it every path is 404 | Protects the request limit and respects the data licence. A launch would use OAuth and a display licence |
+| Request limits and cache | One SQLite Durable Object | Its counter is atomic. KV is eventually consistent, so two searches could both pass the last slot |
 | Enrichment cost | Filter first, enrich the top 20 | Stays inside free rate limits |
 | Fair housing | No filtering or ranking on protected traits or proxies for them | Legal and ethical requirement; offer amenity and commute criteria instead |
 
 ## Free-tier budget
 
-- RentCast: 50 requests a month, then $0.20 each. The server enforces a hard stop at 45.
+- RentCast: a hard stop at 45 requests, 10 for development and 35 for the server. Requests are counted before they are sent, so failures count as spent. The counts never reset by themselves.
+- HousingFeed: 30 listings per search. Apify pauses when the free usage runs out.
 - Cache listing responses and develop against saved fixtures, so tests use no quota.
-- Demo cities are chosen and cached ahead of the reviewer's visit. Other cities work while quota lasts, and the plugin says so when it runs out.
+- Demo cities are New York and Austin, chosen and cached ahead of the reviewer's visit. Other cities work while quota lasts, and the plugin says so when it runs out.
 - Routing and map services have their own rate limits and usage rules. **(verify)**
 
 ## Quality
@@ -112,5 +129,4 @@ Each is one or more small commits.
 
 ## Open questions
 
-- Which two demo cities?
 - Does the free routing tier cover the commute cases we want to show?
