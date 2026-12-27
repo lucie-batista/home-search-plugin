@@ -1,15 +1,26 @@
-import { createMcpHandler } from "@modelcontextprotocol/server";
-import { createServer } from "./server";
+import { handle, type Secrets } from "./app";
+import type { Store } from "./store";
 
-// Stateless: the SDK calls createServer for every request, so no conversation
-// data is kept on the server and any Worker instance can answer any request.
-const mcp = createMcpHandler(createServer);
+export { Store } from "./store";
+
+interface Env extends Secrets {
+  /**
+   * RentCast requests this server may ever make. Only `npm run deploy` sets it,
+   * so a copy running locally, with its own count, can never spend any.
+   */
+  RENTCAST_LIMIT?: string;
+  STORE: DurableObjectNamespace<Store>;
+}
 
 export default {
-  async fetch(request: Request): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    if (pathname === "/mcp") return mcp.fetch(request);
-    if (pathname === "/") return new Response("Home search MCP server. Connect at /mcp.\n");
-    return new Response("Not found\n", { status: 404 });
+  fetch(request, env) {
+    const store = env.STORE.get(env.STORE.idFromName("main"));
+    return handle(request, env, {
+      reserveRentCast: async () => store.reserveRentCast(Number(env.RENTCAST_LIMIT ?? 0)),
+      readCache: async (key) => store.readCache(key),
+      writeCache: async (key, body) => store.writeCache(key, body),
+      savePhoto: async (id, url) => store.savePhoto(id, url),
+      photo: async (id) => store.photo(id),
+    });
   },
-};
+} satisfies ExportedHandler<Env>;

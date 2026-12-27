@@ -1,0 +1,47 @@
+import { DurableObject } from "cloudflare:workers";
+
+const CACHE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * One object holds the request count, cached answers and photo addresses. A
+ * Durable Object handles one operation at a time, so two searches can never
+ * both take the last RentCast request.
+ */
+export class Store extends DurableObject {
+  constructor(ctx: DurableObjectState, env: unknown) {
+    super(ctx, env as never);
+    ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS requests (id INTEGER PRIMARY KEY, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, body TEXT NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, url TEXT NOT NULL);
+    `);
+  }
+
+  /** Records a RentCast request before it is sent. Never resets by itself. */
+  reserveRentCast(limit: number): boolean {
+    const { n } = this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM requests").one();
+    if (!(n < limit)) return false;
+    this.ctx.storage.sql.exec("INSERT INTO requests (at) VALUES (?)", Date.now());
+    return true;
+  }
+
+  readCache(key: string): string | null {
+    const row = this.ctx.storage.sql
+      .exec<{ body: string }>("SELECT body FROM cache WHERE key = ? AND at > ?", key, Date.now() - CACHE_MS)
+      .toArray()[0];
+    return row?.body ?? null;
+  }
+
+  writeCache(key: string, body: string): void {
+    this.ctx.storage.sql.exec("DELETE FROM cache WHERE at <= ?", Date.now() - CACHE_MS);
+    this.ctx.storage.sql.exec("INSERT OR REPLACE INTO cache (key, body, at) VALUES (?, ?, ?)", key, body, Date.now());
+  }
+
+  savePhoto(id: string, url: string): void {
+    this.ctx.storage.sql.exec("INSERT OR IGNORE INTO photos (id, url) VALUES (?, ?)", id, url);
+  }
+
+  photo(id: string): string | null {
+    return this.ctx.storage.sql.exec<{ url: string }>("SELECT url FROM photos WHERE id = ?", id).toArray()[0]?.url ?? null;
+  }
+}

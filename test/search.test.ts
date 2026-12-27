@@ -1,0 +1,105 @@
+import { describe, expect, test, vi } from "vitest";
+import { removeProtected } from "../src/fair-housing";
+import { QuotaSpentError } from "../src/providers/rentcast";
+import { addressKey, dedupe, rank, searchHomes, suggestRelaxations } from "../src/search";
+import type { Home, ListingProvider } from "../src/types";
+import { home, NOW, request } from "./homes";
+
+const provider = (homes: Home[] | Error, name: Home["source"] = "HousingFeed"): ListingProvider => ({
+  name, modes: ["rent"], search: vi.fn(async () => { if (homes instanceof Error) throw homes; return homes; }),
+});
+
+describe("duplicates", () => {
+  test("matches different spellings but not different units", () => {
+    const a = addressKey(home({ address: "10 Example Street, Unit 1, Austin, TX 78701" }));
+    expect(a).toBe(addressKey(home({ address: "10 Example St #1" })));
+    expect(a).not.toBe(addressKey(home({ address: "10 Example St #2" })));
+  });
+
+  test("keeps the most recently seen record", () => {
+    const old = home({ id: "old", lastSeen: "2026-12-01T00:00:00Z" });
+    expect(dedupe([old, home({ id: "new" })]).map((h) => h.id)).toEqual(["new"]);
+  });
+});
+
+describe("ranking", () => {
+  test("drops known failures, keeps unknowns below confirmed homes", () => {
+    const homes = [
+      home({ id: "unknown" }),
+      home({ id: "no", description: "No pets." }),
+      home({ id: "yes", description: "Pet friendly." }),
+    ];
+    const matches = rank(homes, request({ mustHaves: { pets: ["dogs"] } }), NOW);
+    expect(matches.map((m) => m.home.id)).toEqual(["yes", "unknown"]);
+    expect(matches[1]?.tradeoff).toContain("Allows dogs");
+  });
+
+  test("nice-to-haves change the order but remove nothing", () => {
+    const homes = [home({ id: "small", sqft: 500 }), home({ id: "big", sqft: 1200 })];
+    const matches = rank(homes, request({ niceToHaves: { min_sqft: 1000 } }), NOW);
+    expect(matches.map((m) => m.home.id)).toEqual(["big", "small"]);
+  });
+
+  test("flags old listings and puts them below fresh ones", () => {
+    const homes = [home({ id: "old", listedDate: "2025-01-01T00:00:00Z" }), home({ id: "fresh" })];
+    const matches = rank(homes, request(), NOW);
+    expect(matches.map((m) => [m.home.id, m.stale])).toEqual([["fresh", false], ["old", true]]);
+  });
+
+  test("a fresh home with one unknown is not buried under old confirmed ones", () => {
+    const old = home({ id: "old", description: "Pet friendly.", listedDate: "2025-01-01T00:00:00Z" });
+    const matches = rank([old, home({ id: "fresh" })], request({ mustHaves: { pets: ["dogs"] } }), NOW);
+    expect(matches.map((m) => m.home.id)).toEqual(["fresh", "old"]);
+  });
+
+  test("an unclear price is unknown, with the reason", () => {
+    const [match] = rank([home({ price: null, priceCaveat: "$900 per bedroom" })], request({ mustHaves: { max_price: 1000 } }), NOW);
+    expect(match?.mustHaves[0]).toMatchObject({ status: "unknown", note: "$900 per bedroom" });
+  });
+});
+
+describe("no dead ends", () => {
+  test("says what relaxing one requirement gains", () => {
+    const homes = [home({ price: 2110 }), home({ price: 2190 }), home({ price: 2600, beds: 1 })];
+    const wanted = request({ mustHaves: { max_price: 2000, min_beds: 2 } });
+    expect(suggestRelaxations(homes, wanted, NOW)).toEqual(["Raising your maximum to $2,200 adds 2 homes."]);
+  });
+
+  test("asks more broadly only when nothing was found", async () => {
+    const source = provider([]);
+    source.search = vi.fn(async (r) => (r.mustHaves.max_price === 2000 ? [] : [home({ price: 2300 })]));
+    const outcome = await searchHomes(request({ mustHaves: { max_price: 2000 } }), [source], NOW);
+    expect(outcome).toMatchObject({ matches: [], suggestions: ["Raising your maximum to $2,300 adds 1 home."] });
+  });
+});
+
+describe("sources", () => {
+  test("does not spend the backup source when the first has matches", async () => {
+    const backup = provider([home()], "RentCast");
+    await searchHomes(request(), [provider([home()]), backup], NOW);
+    expect(backup.search).not.toHaveBeenCalled();
+  });
+
+  test("uses the backup and says so when the first is down", async () => {
+    const outcome = await searchHomes(request(), [provider(new Error("HTTP 500")), provider([home()], "RentCast")], NOW);
+    expect(outcome.matches).toHaveLength(1);
+    expect(outcome.notes[0]).toContain("HousingFeed could not be reached");
+  });
+
+  test("explains a used-up allowance", async () => {
+    const outcome = await searchHomes(request(), [provider(new QuotaSpentError(), "RentCast")], NOW);
+    expect(outcome.notes[0]).toContain("allowance is used up");
+  });
+});
+
+test("fair housing: drops criteria about people, keeps ones about the home", () => {
+  const { criteria, removed } = removeProtected({
+    features: [
+      { label: "Christian neighborhood", terms: ["church community"] },
+      { label: "White kitchen", terms: ["white cabinets"] },
+      { label: "Wheelchair accessible", terms: ["wheelchair", "step-free"] },
+    ],
+  });
+  expect(removed).toEqual(["Christian neighborhood"]);
+  expect(criteria.features?.map((f) => f.label)).toEqual(["White kitchen", "Wheelchair accessible"]);
+});

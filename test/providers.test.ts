@@ -1,0 +1,80 @@
+import { describe, expect, test, vi } from "vitest";
+import { type HousingFeedListing, housingFeedInput, toHome as fromHousingFeed } from "../src/providers/housingfeed";
+import { QuotaSpentError, rentCast, rentCastPath, toHome as fromRentCast } from "../src/providers/rentcast";
+import { request } from "./homes";
+
+const listing: HousingFeedListing = {
+  id: "hf_1", url: "https://example.com/1", address: "5 Test Ave Apt 2, Brooklyn, NY", city: "Brooklyn",
+  canonical_city: "New York", neighborhood_group: "Brooklyn", state: "NY", rent_usd: 2500, beds: 2,
+  last_seen_at: "2026-12-27T00:00:00Z",
+};
+const brooklyn = { city: "Brooklyn", state: "NY" };
+
+describe("HousingFeed", () => {
+  test("keeps a normal listing", () => {
+    expect(fromHousingFeed(listing, brooklyn)).toMatchObject({ price: 2500, beds: 2, source: "HousingFeed" });
+  });
+
+  test("drops a home whose own city contradicts its map location", () => {
+    expect(fromHousingFeed({ ...listing, city: "Ithaca", canonical_city: null }, brooklyn)).toBeNull();
+  });
+
+  test("accepts a neighborhood name as the city within New York", () => {
+    const astoria = { ...listing, city: "Astoria", neighborhood_group: "Queens" };
+    expect(fromHousingFeed(astoria, { city: "Queens", state: "NY" })).not.toBeNull();
+  });
+
+  test("drops a rental that links to a for-sale page", () => {
+    expect(fromHousingFeed({ ...listing, url: "https://example.com/details/1/sale/queens" }, brooklyn)).toBeNull();
+  });
+
+  test("does not trust a per-bedroom price", () => {
+    const result = fromHousingFeed({ ...listing, description: "Rent is $1,300 per bedroom per month." }, brooklyn);
+    expect(result).toMatchObject({ price: null, priceCaveat: expect.stringContaining("$1,300 per bedroom") });
+  });
+
+  test("sends must-haves to the source", () => {
+    expect(housingFeedInput(request({ mustHaves: { max_price: 2000, min_beds: 0 } }))).toMatchObject({
+      state: "TX", city: "Austin", maxRent: 2000, minBeds: 0,
+    });
+  });
+});
+
+describe("RentCast", () => {
+  const sale = {
+    id: "1", formattedAddress: "1 Test Dr, Austin, TX", city: "Austin", state: "TX", price: 400000,
+    propertyType: "Single Family", lastSeenDate: "2026-12-27T00:00:00Z",
+  };
+
+  test("drops empty land", () => {
+    expect(fromRentCast({ ...sale, propertyType: "Land" }, "buy")).toBeNull();
+    expect(fromRentCast(sale, "buy")).toMatchObject({ propertyType: "house", hoaMonthly: null });
+  });
+
+  test("does not trust one room's price for a whole home", () => {
+    const flat = { ...sale, propertyType: "Apartment", bedrooms: 4, price: 1200 };
+    expect(fromRentCast(flat, "rent")).toMatchObject({ price: null, priceCaveat: expect.stringContaining("one room") });
+    expect(fromRentCast({ ...flat, price: 2400 }, "rent")).toMatchObject({ price: 2400, priceCaveat: null });
+  });
+
+  test("builds the documented range format", () => {
+    const path = rentCastPath(request({ mode: "buy", mustHaves: { max_price: 500000, min_beds: 3, property_types: ["house"] } }));
+    const query = new URLSearchParams(path.split("?")[1]);
+    expect(path).toMatch(/^listings\/sale\?/);
+    expect(Object.fromEntries(query)).toMatchObject({ price: "*:500000", bedrooms: "3:*", propertyType: "Single Family", city: "Austin" });
+  });
+
+  test("never sends a request once the allowance is used", async () => {
+    const fetchFn = vi.fn();
+    const provider = rentCast("key", async () => false, (_key, load) => load(), fetchFn);
+    await expect(provider.search(request({ mode: "buy" }))).rejects.toBeInstanceOf(QuotaSpentError);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  test("a cached answer uses none of the allowance", async () => {
+    const reserve = vi.fn(async () => true);
+    const provider = rentCast("key", reserve, async () => [sale], vi.fn());
+    expect(await provider.search(request({ mode: "buy" }))).toHaveLength(1);
+    expect(reserve).not.toHaveBeenCalled();
+  });
+});

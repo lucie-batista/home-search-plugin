@@ -1,0 +1,183 @@
+import { type Criteria, daysListed, evaluate } from "./criteria";
+import { QuotaSpentError } from "./providers/rentcast";
+import type { CriterionResult, Home, ListingProvider, SearchRequest } from "./types";
+
+export const MAX_RESULTS = 5;
+/** Past this age an "active" listing may be gone. Rentals turn over faster than sales. */
+const STALE_DAYS = { rent: 90, buy: 180 } as const;
+
+export interface Match {
+  home: Home;
+  mustHaves: CriterionResult[];
+  niceToHaves: CriterionResult[];
+  daysListed: number | null;
+  stale: boolean;
+  /** The main thing to weigh up, in one sentence. */
+  tradeoff: string;
+}
+
+export interface SearchOutcome {
+  matches: Match[];
+  /** Homes that fit, including those not shown. */
+  totalMatches: number;
+  suggestions: string[];
+  notes: string[];
+}
+
+const SUFFIXES: Record<string, string> = {
+  street: "st", avenue: "ave", road: "rd", drive: "dr", place: "pl", lane: "ln", boulevard: "blvd",
+  court: "ct", parkway: "pkwy", terrace: "ter", north: "n", south: "s", east: "e", west: "w",
+};
+
+/** The same home written differently gives the same key; a different unit does not. */
+export function addressKey(home: Pick<Home, "address" | "city" | "beds">): string {
+  const lower = home.address.toLowerCase();
+  const cityAt = lower.lastIndexOf(`, ${home.city.toLowerCase()}`);
+  const street = (cityAt > 0 ? lower.slice(0, cityAt) : lower)
+    .replace(/\b(apt|apartment|unit|suite|ste)\b\.?|#/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(" ")
+    .map((word) => SUFFIXES[word] ?? word)
+    .join(" ");
+  // Buildings listed without a unit use one address for every floor plan.
+  return `${street}|${home.city.toLowerCase()}|${home.beds}`;
+}
+
+export function dedupe(homes: Home[]): Home[] {
+  const newest = new Map<string, Home>();
+  for (const home of homes) {
+    const key = addressKey(home);
+    const existing = newest.get(key);
+    if (!existing || home.lastSeen > existing.lastSeen) newest.set(key, home);
+  }
+  return [...newest.values()];
+}
+
+const count = (results: CriterionResult[], status: CriterionResult["status"]) =>
+  results.filter((r) => r.status === status).length;
+
+const list = (labels: string[]) => labels.map((l) => `"${l}"`).join(", ");
+
+function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stale: boolean, days: number | null): string {
+  const unknown = must.filter((r) => r.status === "unknown");
+  const missed = nice.filter((r) => r.status === "fail");
+  const unsure = nice.filter((r) => r.status === "unknown");
+  const open = unknown.length ? `Not confirmed: ${list(unknown.map((r) => r.label))}.` : "";
+  if (stale) return `Listed ${days} days ago, so confirm it is still available. ${open}`.trim();
+  if (open) return `${open} Ask before you visit.`;
+  if (missed.length) return `Meets every must-have, but not ${list(missed.map((r) => r.label))}.`;
+  if (unsure.length) return `Meets every must-have. The listing does not say about ${list(unsure.map((r) => r.label))}.`;
+  return must.length + nice.length ? "Meets everything you asked for." : "Fits your location.";
+}
+
+/** Doubts about a home: must-haves the listing leaves open, and whether it is still available. */
+const doubts = (m: Match) => count(m.mustHaves, "unknown") + Number(m.stale);
+
+/** Fewest doubts first, then nice-to-haves, then newest. */
+export function rank(homes: Home[], request: SearchRequest, now: Date): Match[] {
+  return homes
+    .map((home): Match => {
+      const mustHaves = evaluate(home, request.mustHaves, now);
+      const niceToHaves = evaluate(home, request.niceToHaves, now);
+      const days = daysListed(home, now);
+      const stale = days !== null && days > STALE_DAYS[home.mode];
+      return { home, mustHaves, niceToHaves, daysListed: days, stale, tradeoff: describeTradeoff(mustHaves, niceToHaves, stale, days) };
+    })
+    .filter((m) => count(m.mustHaves, "fail") === 0)
+    .sort(
+      (a, b) =>
+        doubts(a) - doubts(b) ||
+        count(b.niceToHaves, "pass") - count(a.niceToHaves, "pass") ||
+        count(a.niceToHaves, "fail") - count(b.niceToHaves, "fail") ||
+        (a.daysListed ?? Infinity) - (b.daysListed ?? Infinity) ||
+        a.home.id.localeCompare(b.home.id),
+    );
+}
+
+const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
+const homesCount = (n: number) => `${n} home${n === 1 ? "" : "s"}`;
+
+/** For homes that miss exactly one must-have, says what giving it up would gain. */
+export function suggestRelaxations(homes: Home[], request: SearchRequest, now: Date): string[] {
+  const nearMisses = new Map<string, { result: CriterionResult; homes: Home[] }>();
+  for (const home of homes) {
+    const failed = evaluate(home, request.mustHaves, now).filter((r) => r.status === "fail");
+    const only = failed[0];
+    if (!only || failed.length > 1) continue;
+    const group = nearMisses.get(only.key) ?? { result: only, homes: [] };
+    group.homes.push(home);
+    nearMisses.set(only.key, group);
+  }
+  return [...nearMisses.values()]
+    .sort((a, b) => b.homes.length - a.homes.length)
+    .slice(0, 3)
+    .map(({ result, homes: missed }) => {
+      if (result.key === "max_price") {
+        const prices = missed.map((h) => h.price ?? 0).sort((a, b) => a - b);
+        const step = request.mode === "buy" ? 5000 : 50;
+        const target = Math.ceil((prices[Math.min(2, prices.length - 1)] ?? 0) / step) * step;
+        const gained = prices.filter((p) => p <= target).length;
+        return `Raising your maximum to ${usd(target)} adds ${homesCount(gained)}.`;
+      }
+      if (result.key === "min_beds") {
+        const beds = Math.max(...missed.map((h) => h.beds ?? 0));
+        const gained = missed.filter((h) => h.beds === beds).length;
+        return `Accepting ${beds === 0 ? "a studio" : `${beds} bedroom${beds === 1 ? "" : "s"}`} adds ${homesCount(gained)}.`;
+      }
+      return `Dropping "${result.label}" adds ${homesCount(missed.length)}.`;
+    });
+}
+
+/** Sources filter on these, so near misses only appear if we ask more broadly. */
+function loosen(request: SearchRequest): SearchRequest | null {
+  const m = request.mustHaves;
+  const mustHaves: Criteria = { ...m };
+  if (m.max_price !== undefined) mustHaves.max_price = Math.round(m.max_price * 1.25);
+  if (m.min_beds) mustHaves.min_beds = m.min_beds - 1;
+  return m.max_price !== undefined || m.min_beds ? { ...request, mustHaves } : null;
+}
+
+/** Tries each source in order and stops at the first with a match. */
+export async function searchHomes(request: SearchRequest, providers: ListingProvider[], now: Date): Promise<SearchOutcome> {
+  const notes: string[] = [];
+  const seen: Home[] = [];
+  let working: ListingProvider | undefined;
+
+  const ask = async (provider: ListingProvider, query: SearchRequest): Promise<Home[] | null> => {
+    try {
+      return await provider.search(query);
+    } catch (error) {
+      console.error(provider.name, error instanceof Error ? error.message : "failed");
+      notes.push(
+        error instanceof QuotaSpentError
+          ? `${provider.name} was not searched: this project's free request allowance is used up.`
+          : `${provider.name} could not be reached, so its homes are missing.`,
+      );
+      return null;
+    }
+  };
+
+  for (const provider of providers.filter((p) => p.modes.includes(request.mode))) {
+    const homes = await ask(provider, request);
+    if (!homes) continue;
+    working ??= provider;
+    seen.push(...homes);
+    const matches = rank(dedupe(homes), request, now);
+    if (matches.length) {
+      return {
+        matches: matches.slice(0, MAX_RESULTS),
+        totalMatches: matches.length,
+        suggestions: matches.length < 3 ? suggestRelaxations(dedupe(homes), request, now) : [],
+        notes,
+      };
+    }
+  }
+
+  let suggestions = suggestRelaxations(dedupe(seen), request, now);
+  const looser = loosen(request);
+  if (!suggestions.length && working && looser) {
+    suggestions = suggestRelaxations(dedupe((await ask(working, looser)) ?? []), request, now);
+  }
+  return { matches: [], totalMatches: 0, suggestions, notes };
+}

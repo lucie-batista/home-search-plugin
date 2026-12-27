@@ -50,6 +50,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 |---|---|
 | Homes in Ithaca returned for Brooklyn, with a Brooklyn zip code and coordinates | Drop homes whose own city contradicts the search |
 | "$1,300" rent that the description says is per bedroom ($2,600 in total) | Treat the price as unknown and quote the description |
+| "4 bedrooms, $1,200" in Manhattan: one room listed as the whole home | Under $450 a bedroom with 3 or more bedrooms, treat the price as unknown and say why |
 | Rentals whose link is a for-sale page | Drop them |
 | Sales marked active and seen today, but listed a median of 753 days ago in New York | Show the listing date, flag old ones, rank them lower |
 | A quarter of Austin sales are empty land | Drop land |
@@ -92,7 +93,7 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 | Decision | Choice | Why |
 |---|---|---|
 | Missing data for a must-have | Keep the home, mark unknown, rank below passes | Hiding it loses real options |
-| Ranking | Must-haves passed, then unknowns, then nice-to-haves | Explainable without a made-up score |
+| Ranking | Fewest doubts (unknown must-haves, or a listing old enough to be gone), then nice-to-haves, then newest | Explainable without a made-up score |
 | Duplicates | Normalized address plus unit; keep the newest record | Same address with different units is not a duplicate |
 | Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
 | Access | A long random code in the URL. Without it every path is 404 | Protects the request limit and respects the data licence. A launch would use OAuth and a display licence |

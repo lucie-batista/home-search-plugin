@@ -2,5 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "home-search-plugin",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-01"
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  // The SQLite kind is the one included in the free plan.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
 }
