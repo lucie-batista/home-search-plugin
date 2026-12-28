@@ -3,7 +3,7 @@ import { mapScript } from "../src/map";
 
 type Point = { lat: number; lng: number };
 const { fitMap, project } = new Function(`${mapScript}; return { fitMap, project };`)() as {
-  fitMap(homes: Point[], width: number, height: number): { zoom: number; left: number; top: number; pins: { x: number; y: number }[] };
+  fitMap(homes: Point[], width: number, height: number): { zoom: number; tile: number; left: number; top: number; pins: { x: number; y: number }[] };
   project(home: Point, size: number): { x: number; y: number };
 };
 
@@ -20,6 +20,15 @@ test.each([[700, 260], [320, 260]])("every pin is inside a map %d wide", (width,
     expect(x).toBeLessThan(width - 14);
     expect(y).toBeGreaterThan(14);
     expect(y).toBeLessThan(height - 14);
+  }
+});
+
+test("the homes fill the map, however far apart they are", () => {
+  for (const spread of [0.02, 0.03, 0.05, 0.08, 0.13]) {
+    const { pins, tile } = fitMap([{ lat: 40.6, lng: -73.95 }, { lat: 40.6 + spread, lng: -73.95 }], 330, 260);
+    expect(Math.abs(pins[0]!.y - pins[1]!.y)).toBeCloseTo(260 - 3 * 28, 0);
+    expect(tile).toBeGreaterThan(180);
+    expect(tile).toBeLessThan(363);
   }
 });
 

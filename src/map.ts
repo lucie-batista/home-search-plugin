@@ -9,7 +9,7 @@ export const MAP_ORIGIN = "https://basemap.nationalmap.gov";
 
 export const mapStyles = `
   .map { position: relative; overflow: hidden; height: 260px; border-radius: 8px; background: var(--fill); }
-  .map img { position: absolute; width: 256px; height: 256px; max-width: none; }
+  .map img { position: absolute; max-width: none; }
   .pin, .number { background: #1a1a1a; color: #fff; font-size: .85rem; font-weight: 600; border-radius: 999px; min-width: 26px; height: 26px; line-height: 26px; text-align: center; }
   .pin { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .4); }
   .pin:hover, .pin:focus-visible { background: #1558b0; z-index: 1; }
@@ -31,21 +31,22 @@ export const mapScript = `
 
   /** The closest view that shows every home, and where each pin goes in it. */
   function fitMap(homes, width, height) {
-    for (let zoom = 15; ; zoom--) {
-      const points = homes.map((h) => project(h, TILE * 2 ** zoom));
-      const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-      const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-      if (zoom > 3 && (maxX - minX > width - 3 * PIN || maxY - minY > height - 3 * PIN)) continue;
-      const left = Math.round((minX + maxX - width) / 2), top = Math.round((minY + maxY - height) / 2);
-      const pins = [];
-      for (const p of points) {
-        const pin = { x: p.x - left, y: p.y - top };
-        // Homes on the same block would hide each other.
-        while (pins.some((q) => Math.hypot(q.x - pin.x, q.y - pin.y) < PIN)) pin.x += PIN / 2;
-        pins.push(pin);
-      }
-      return { zoom, left, top, pins };
+    const unit = homes.map((h) => project(h, TILE));
+    const xs = unit.map((p) => p.x), ys = unit.map((p) => p.y);
+    const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const fit = Math.log2(Math.min((width - 3 * PIN) / (maxX - minX), (height - 3 * PIN) / (maxY - minY)));
+    const exact = Math.max(3, Math.min(15, fit));
+    // Pictures come in whole zoom levels, so the nearest level is stretched to fit.
+    const zoom = Math.round(exact), scale = 2 ** exact, tile = TILE * 2 ** (exact - zoom);
+    const left = Math.round(((minX + maxX) * scale - width) / 2), top = Math.round(((minY + maxY) * scale - height) / 2);
+    const pins = [];
+    for (const p of unit) {
+      const pin = { x: p.x * scale - left, y: p.y * scale - top };
+      // Homes on the same block would hide each other.
+      while (pins.some((q) => Math.hypot(q.x - pin.x, q.y - pin.y) < PIN)) pin.x += PIN / 2;
+      pins.push(pin);
     }
+    return { zoom, tile, left, top, pins };
   }
 
   /** Draws the homes that have a location. cards holds each home's card, in order. */
@@ -67,15 +68,19 @@ export const mapScript = `
       if (!width || width === drawn) return;
       drawn = width;
       map.replaceChildren();
-      const { zoom, left, top, pins } = fitMap(located, width, height);
+      const { zoom, tile, left, top, pins } = fitMap(located, width, height);
       let failed = 0, asked = 0;
-      for (let x = Math.floor(left / TILE); x * TILE < left + width; x++) {
-        for (let y = Math.floor(top / TILE); y * TILE < top + height; y++) {
+      // Whole pixels, so no gaps show between pictures.
+      const edge = (n) => Math.round(n * tile);
+      for (let x = Math.floor(left / tile); x * tile < left + width; x++) {
+        for (let y = Math.floor(top / tile); y * tile < top + height; y++) {
           const img = add(map, "img");
           asked++;
           img.alt = "";
-          img.style.left = x * TILE - left + "px";
-          img.style.top = y * TILE - top + "px";
+          img.style.left = edge(x) - left + "px";
+          img.style.top = edge(y) - top + "px";
+          img.style.width = edge(x + 1) - edge(x) + "px";
+          img.style.height = edge(y + 1) - edge(y) + "px";
           // Pins on an empty box would tell the user nothing.
           img.addEventListener("error", () => { img.remove(); if (++failed === asked) { map.remove(); credit.remove(); } });
           img.src = "${MAP_ORIGIN}/arcgis/rest/services/USGSTopo/MapServer/tile/" + zoom + "/" + y + "/" + x;
