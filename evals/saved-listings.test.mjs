@@ -79,14 +79,15 @@ describe.skipIf(!saved)("requests on saved listings", () => {
     const took = `${((Date.now() - started) / 1000).toFixed(1)}s`;
 
     if (r.expect === "table") {
-      console.log([`\n${i}. ${r.say} (${took})`, ...out.rows.map((row) => `   ${row.label}: ${row.cells.map((c) => c.text).join(" | ")}`)].join("\n"));
+      console.log([`\n${i}. ${r.say} (${took})`, ...out.rows.map((row) => `   ${row.label}: ${row.cells.map((c) => c.text).join(" | ")}`), `   none say: ${out.noneSay.join(", ")}`].join("\n"));
       expect(out.homes).toHaveLength(args.home_ids.length);
-      if (r.row) expect(out.rows.map((row) => row.label)).toContain(r.row);
+      // A question no listing answers gets one line saying so, and not a row.
+      if (r.row) expect([...out.rows.map((row) => row.label), ...out.allMeet, ...out.noneSay]).toContain(r.row);
       return;
     }
     shown[i] = out.homes.map((h) => h.id);
     console.log([
-      `\n${i}. ${r.say} (${took}) → ${out.totalMatches}${out.complete ? "" : "+"}`,
+      `\n${i}. ${r.say} (${took}) → ${out.totalMatches}${out.mayHaveMore ? "+" : ""}`,
       ...out.homes.map((h) => `   $${h.price} ${h.beds}bd ${h.address} [${h.source}] ${h.tradeoff} {${[...h.mustHaves, ...h.niceToHaves].filter((c) => c.display || c.limit || c.evidence).map((c) => `${c.label}=${c.limit ?? c.display ?? c.status}${c.evidence ? ` «${c.evidence.slice(0, 60)}»` : ""}`).join("; ")}}`),
       ...out.suggestions.map((s) => `   suggest: ${s}`), ...out.notes.map((n) => `   note: ${n}`),
     ].join("\n"));

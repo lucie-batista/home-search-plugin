@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone. The comparison, pasted listings, location checks and the rest of the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. The comparison, pasted listings, location checks and the rest of the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -127,7 +127,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 | Decision | Choice | Why |
 |---|---|---|
 | Missing data for a must-have | Keep the home, mark unknown, rank below passes | Hiding it loses real options |
-| Ranking | Fewest doubts (unknown must-haves, or a listing old enough to be gone), then nice-to-haves met, then newest | Explainable without a made-up score |
+| Ranking | Fewest doubts (unknown must-haves, a listing old enough to be gone, or a price its own text contradicts), then nice-to-haves met, then newest | Explainable without a made-up score |
 | Duplicates | Normalized address, unit and bedrooms; keep the newest record | Same address with different units is not a duplicate |
 | Variety | Show one home per building, and say how many more match there | Five results should be five places to consider |
 | Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
@@ -171,7 +171,7 @@ What this testing found, all fixed:
 | A later search changed what an earlier comparison meant | Give each shown home an id for that search |
 | An impossible budget got no suggestion | Look at any price, then describe the closest home |
 | "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
-| In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. ChatGPT can still ignore this, so it needs trying again |
+| In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. That removed the map, not the list, so results now also lead with the home to start with, why, and what to check. ChatGPT can still ignore this |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 
 ## Left to do

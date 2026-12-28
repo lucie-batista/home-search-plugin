@@ -356,7 +356,7 @@
         "#2"
       ]
     },
-    "good": "Picks one, gives the reason and the trade-off.",
+    "good": "Picks one, gives the reason and the trade-off. If neither listing mentions dogs, says so.",
     "after": 0,
     "expect": "table",
     "row": "Allows dogs"

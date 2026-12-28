@@ -139,6 +139,10 @@ test("a search returns checked homes with evidence", async () => {
     mustHaves: [{ key: "max_price", status: "pass" }, { key: "pets:dogs", status: "pass", evidence: "Pet friendly." }],
   });
   expect(result.content[0].text).toContain("do not add headings, lists, tables");
+  expect(Object.keys(result.structuredContent)[0]).toBe("reply");
+  expect(result.structuredContent.reply).toMatchObject({
+    startWith: result.structuredContent.homes[0].address, because: expect.stringContaining("Allows dogs"), toCheck: "Meets everything you asked for.",
+  });
   expect(result.content[0].text).toContain("ranked, best first");
   expect(result.content[0].text).toContain("1 of the 1 shown is confirmed on every must-have");
 });

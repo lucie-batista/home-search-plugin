@@ -8,6 +8,7 @@ export const resultsHtml = page({
   failure: "The search could not be completed. Try again in a moment.",
   styles: `${mapStyles}
   article { padding: 14px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 168px 1fr; gap: 4px 16px; }
+  article:last-of-type { margin-bottom: 10px; }
   .price { font-weight: 600; font-size: 1.1rem; margin: 0; }
   ul { list-style: none; margin: 4px 0 0; padding: 0; }
   li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 3px 0; }
@@ -108,7 +109,7 @@ export const resultsHtml = page({
     } else if (!data.homes.length) {
       add(root, "h1", "No homes " + verb + " in " + data.location + " met every must-have");
     } else {
-      const more = data.totalMatches > data.homes.length ? "Top " + data.homes.length + " of " + data.totalMatches + (data.complete ? "" : "+") + " matches " : "Homes ";
+      const more = data.totalMatches > data.homes.length ? "Top " + data.homes.length + " of " + data.totalMatches + (data.mayHaveMore ? "+" : "") + " matches " : "Homes ";
       add(root, "h1", more + verb + " in " + data.location);
     }
     // Numbers match the pins, so they are only needed if there is a map.

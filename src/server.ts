@@ -12,7 +12,7 @@ import { checkHome, type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v9.html";
+export const RESULTS_URI = "ui://homes/results-v10.html";
 export const COMPARE_URI = "ui://homes/compare-v3.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -65,12 +65,15 @@ const criterionSchema = z.object({
 });
 
 const outputSchema = z.object({
+  /** First, because ChatGPT follows the data more closely than the text beside it. */
+  reply: z.object({ format: z.string(), startWith: z.string(), because: z.string(), toCheck: z.string() }).nullable(),
   /** Set when this is one checked listing and not a search. */
   title: z.string().nullable(),
   mode: z.enum(["rent", "buy"]),
   location: z.string(),
   totalMatches: z.number(),
-  complete: z.boolean(),
+  /** The source had more listings than it returned. */
+  mayHaveMore: z.boolean(),
   homes: z.array(
     z.object({
       id: z.string(),
@@ -177,6 +180,18 @@ async function present({ home, ...match }: Match, { mustHaves, niceToHaves }: Pi
   };
 }
 
+/** What a good reply says, so ChatGPT has less reason to write its own list. */
+function replyFor([first]: SearchOutput["homes"]): SearchOutput["reply"] {
+  if (!first) return null;
+  const met = [...first.mustHaves, ...first.niceToHaves].filter((c) => c.status === "pass").map((c) => c.label);
+  return {
+    format: "Two or three sentences about one home. The user is already looking at every home on a map and as cards, so no list of them.",
+    startWith: first.address,
+    because: met.length ? `It has the fewest doubts, and meets: ${met.join(", ")}.` : "It has the fewest doubts.",
+    toCheck: first.tradeoff,
+  };
+}
+
 /** Tells ChatGPT how to talk about results it can already see in structured form. */
 function guidance(output: SearchOutput): string {
   if (!output.searched) {
@@ -194,11 +209,11 @@ function guidance(output: SearchOutput): string {
   }
   const confirmed = output.homes.filter((h) => h.mustHaves.every((c) => c.status === "pass")).length;
   return [
-    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.complete ? "" : " or more"} matching homes as cards with photos, facts and links, under a map of them.`,
+    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.mayHaveMore ? " or more" : ""} matching homes as cards with photos, facts and links, under a map of them.`,
     "Your whole reply is two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
     "A second list or map would only repeat the cards, so do not add headings, lists, tables, links, images, maps or cards of your own, and do not look these homes or addresses up on the web or in a places search: that brings back other units and unrelated businesses.",
-    `They are ranked, best first: fewest unconfirmed must-haves, then most nice-to-haves, then newest. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
-    output.complete ? "" : "The source returns a limited number of listings per search, so there may be more. Mention that only if the user asks for more.",
+    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then most nice-to-haves, then newest. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
+    output.mayHaveMore ? "The source returns a limited number of listings per search. Mention that only if the user asks for more." : "",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
     output.suggestions.length ? `There are few matches. Mention: ${output.suggestions.join(" ")}` : "",
     ...output.notes,
@@ -274,13 +289,15 @@ export function createServer(deps: Deps): McpServer {
         niceToHaves: nice.criteria,
       };
       const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
+      const homes = await Promise.all(outcome.matches.map((match) => present(match, request, deps)));
       const output: SearchOutput = {
+        reply: replyFor(homes),
         title: null,
         mode: request.mode,
         location: `${request.location.city}, ${request.location.state}`,
         totalMatches: outcome.totalMatches,
-        complete: outcome.complete,
-        homes: await Promise.all(outcome.matches.map((match) => present(match, request, deps))),
+        mayHaveMore: !outcome.complete,
+        homes,
         suggestions: outcome.suggestions,
         searched: outcome.searched,
         notes: [
@@ -323,11 +340,12 @@ export function createServer(deps: Deps): McpServer {
       const { home, notes } = pastedHome(pasted, place, deps.now());
       const match = await checkHome(home, wanted, deps.checks, deps.now());
       const output: SearchOutput = {
+        reply: null,
         title: "The listing you pasted",
         mode: pasted.mode,
         location: pasted.address ?? "",
         totalMatches: 1,
-        complete: true,
+        mayHaveMore: false,
         homes: [await present(match, wanted, deps)],
         suggestions: [],
         searched: true,
