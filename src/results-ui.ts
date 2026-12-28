@@ -1,89 +1,55 @@
-/**
- * The search results, served as one self-contained page.
- *
- * It speaks the MCP Apps bridge (JSON-RPC over postMessage) directly. The
- * official client library adds about 300 KB. Reconsider it when the UI needs
- * to call tools itself.
- *
- * Listing text is untrusted, so it is only ever written with textContent.
- */
-export const resultsHtml = `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Homes</title>
-<style>
-  :root {
-    color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif;
-    --text: light-dark(#1a1a1a, #f2f2f2); --muted: light-dark(#5c5c5c, #b4b4b4);
-    --line: light-dark(#e4e4e4, #444); --fill: light-dark(#f3f3f3, #2b2b2b);
-    --pass: light-dark(#176b3a, #7fd6a2); --fail: light-dark(#a32020, #ff9d9d); --unknown: light-dark(#7a5200, #f0c36a);
-  }
-  body { margin: 0; color: var(--text); }
-  main { padding: 24px 16px; }
-  h1 { font-size: 1.05rem; margin: 0 0 12px; }
-  h2 { font-size: 1rem; margin: 0; }
-  p { margin: 4px 0 0; }
-  .muted { color: var(--muted); }
+import { page } from "./page";
+
+/** The search results: one card per home. */
+export const resultsHtml = page({
+  title: "Homes",
+  loading: "Checking homes against your criteria…",
+  failure: "The search could not be completed. Try again in a moment.",
+  styles: `
   article { padding: 14px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 168px 1fr; gap: 4px 16px; }
-  .photo { width: 168px; height: 126px; border-radius: 8px; object-fit: cover; background: var(--fill); }
-  .nophoto { display: grid; place-items: center; text-align: center; font-size: .85rem; color: var(--muted); }
   .price { font-weight: 600; font-size: 1.1rem; margin: 0; }
   ul { list-style: none; margin: 4px 0 0; padding: 0; }
   li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 3px 0; }
-  .pass { color: var(--pass); } .fail { color: var(--fail); } .unknown { color: var(--unknown); }
   .quote { grid-column: 1 / -1; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-  button { font: inherit; font-size: .9rem; color: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
-  button:hover { background: var(--fill); }
-  button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  .small { font-size: .85rem; }
   @media (max-width: 460px) { article { grid-template-columns: 1fr; } .photo { width: 100%; height: 180px; } }
-</style>
-</head>
-<body>
-<main id="root" aria-live="polite"><p class="muted">Checking homes against your criteria…</p></main>
-<script>
-  const root = document.getElementById("root");
-  const send = (message) => window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
-  const STATUS = { pass: "Yes", fail: "No", unknown: "Unknown" };
-  let nextId = 2;
-
-  function add(parent, tag, text, className) {
-    const node = document.createElement(tag);
-    if (text) node.textContent = text;
-    if (className) node.className = className;
-    parent.append(node);
-    return node;
-  }
-  const usd = (n) => "$" + n.toLocaleString("en-US");
-
-  function openButton(parent, text, url, label) {
-    const button = add(parent, "button", text);
-    button.type = "button";
-    button.setAttribute("aria-label", label);
-    button.addEventListener("click", () => send({ id: nextId++, method: "ui/open-link", params: { url } }));
-  }
-
-  function addPhoto(parent, home) {
-    const missing = () => {
-      const box = document.createElement("div");
-      box.className = "photo nophoto";
-      box.textContent = "No photo available";
-      return box;
-    };
-    if (!home.photoUrl) return parent.append(missing());
-    const img = add(parent, "img", "", "photo");
-    img.alt = "Photo from the listing for " + home.address;
-    img.addEventListener("error", () => img.replaceWith(missing()));
-    img.src = home.photoUrl;
-  }
-
+`,
+  script: `
   function listedText(home) {
     if (home.daysListed === null) return "Listing date unknown";
     if (home.daysListed === 0) return "Listed today";
     return "Listed " + home.daysListed.toLocaleString("en-US") + (home.daysListed === 1 ? " day ago" : " days ago");
+  }
+
+  /** Homes picked to compare, in the order they were picked. */
+  let picked = [];
+  let refreshers = [];
+
+  function addCompare(actions, home) {
+    // Only offered if ChatGPT accepts messages from this page.
+    if (!host.message) return;
+    const toggle = add(actions, "button", "Compare");
+    toggle.type = "button";
+    const go = add(actions, "button", "", "primary");
+    go.type = "button";
+    const refresh = () => {
+      const on = picked.includes(home);
+      toggle.setAttribute("aria-pressed", String(on));
+      toggle.setAttribute("aria-label", "Pick " + home.address + " to compare");
+      toggle.textContent = on ? "✓ Picked" : "Compare";
+      toggle.disabled = !on && picked.length >= 4;
+      go.hidden = !on || picked.length < 2;
+      go.textContent = "Compare " + picked.length + " homes";
+    };
+    toggle.addEventListener("click", () => {
+      picked = picked.includes(home) ? picked.filter((h) => h !== home) : [...picked, home];
+      refreshers.forEach((f) => f());
+    });
+    go.addEventListener("click", () => send({
+      id: nextId++, method: "ui/message",
+      params: { role: "user", content: [{ type: "text", text: "Compare these side by side: " + picked.map((h) => h.address).join("; ") }] },
+    }));
+    refreshers.push(refresh);
+    refresh();
   }
 
   function renderHome(home, mode) {
@@ -121,6 +87,7 @@ export const resultsHtml = `<!doctype html>
     const actions = add(body, "div", "", "actions");
     if (home.listingUrl) openButton(actions, "View listing", home.listingUrl, "View listing for " + home.address);
     openButton(actions, "Map", home.mapUrl, "Open a map of " + home.address);
+    addCompare(actions, home);
     const n = home.moreInBuilding;
     if (n) add(body, "p", n + " more matching " + (n === 1 ? "unit" : "units") + " in this building", "small muted");
     add(body, "p", listedText(home) + " · From " + home.source, home.stale ? "small unknown" : "small muted");
@@ -128,6 +95,8 @@ export const resultsHtml = `<!doctype html>
 
   function render(data) {
     root.replaceChildren();
+    picked = [];
+    refreshers = [];
     const verb = data.mode === "rent" ? "to rent" : "for sale";
     if (!data.searched) {
       add(root, "h1", "This search could not run");
@@ -144,47 +113,7 @@ export const resultsHtml = `<!doctype html>
       for (const s of data.suggestions) add(list, "li", s);
     }
     for (const note of data.notes) add(root, "p", note, "small muted");
-    const listings = new Set(data.homes.map((h) => h.source));
-    const maps = new Set(data.homes.flatMap((h) => [...h.mustHaves, ...h.niceToHaves].map((c) => c.source)).filter((s) => s && !listings.has(s)));
-    if (maps.size) add(root, "p", "Location checks use: " + [...maps].join(", ") + ".", "small muted");
-    const usesMap = maps.has("OpenStreetMap");
-    if (usesMap) {
-      const credit = add(root, "p", "Map data © OpenStreetMap contributors. ", "small muted");
-      openButton(credit, "Copyright", "https://www.openstreetmap.org/copyright", "OpenStreetMap copyright");
-    }
+    addCredits(data.homes.flatMap((h) => [...h.mustHaves, ...h.niceToHaves].map((c) => c.source)));
   }
-
-  function applyTheme(context) {
-    if (context && context.theme) document.documentElement.style.colorScheme = context.theme;
-  }
-
-  window.addEventListener("message", (event) => {
-    if (event.source !== window.parent) return;
-    const message = event.data;
-    if (!message || message.jsonrpc !== "2.0") return;
-    if (message.id === 1 && message.result) {
-      applyTheme(message.result.hostContext);
-      send({ method: "ui/notifications/initialized", params: {} });
-      new ResizeObserver(() => send({
-        method: "ui/notifications/size-changed",
-        params: { height: Math.ceil(document.documentElement.getBoundingClientRect().height) },
-      })).observe(document.documentElement);
-    } else if (message.method === "ui/notifications/tool-result") {
-      const data = message.params.structuredContent;
-      if (data && !message.params.isError) render(data);
-      else { root.replaceChildren(); add(root, "p", "The search could not be completed. Try again in a moment."); }
-    } else if (message.method === "ui/notifications/host-context-changed") {
-      applyTheme(message.params);
-    } else if (message.method === "ui/resource-teardown") {
-      send({ id: message.id, result: {} });
-    }
-  });
-
-  send({
-    id: 1,
-    method: "ui/initialize",
-    params: { protocolVersion: "2026-01-26", appInfo: { name: "home-search", version: "0.2.0" }, appCapabilities: {} },
-  });
-</script>
-</body>
-</html>`;
+`,
+});

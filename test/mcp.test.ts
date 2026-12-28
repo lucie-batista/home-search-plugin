@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { handle, type Storage } from "../src/app";
 
 const secrets = { ACCESS_CODE: "test-code", APIFY_TOKEN: "t", RENTCAST_API_KEY: "k" };
@@ -51,12 +51,39 @@ async function rpc(method: string, params: object = {}) {
 
 const search = (args: object) => rpc("tools/call", { name: "search_homes", arguments: args });
 
-test("the tool points at a results page that exists", async () => {
+test("each tool points at a page that exists, with a script that parses", async () => {
   const { tools } = await rpc("tools/list");
-  const uri = tools[0]._meta.ui.resourceUri;
-  const { contents } = await rpc("resources/read", { uri });
-  expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
-  expect(contents[0]._meta.ui.csp.resourceDomains).toEqual(["https://homes.test"]);
+  expect(tools.map((t: { name: string }) => t.name)).toEqual(["search_homes", "compare_homes"]);
+  for (const tool of tools) {
+    const uri = tool._meta.ui.resourceUri;
+    const { contents } = await rpc("resources/read", { uri });
+    expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
+    expect(contents[0]._meta.ui.csp.resourceDomains).toEqual(["https://homes.test"]);
+    expect(() => new Function(contents[0].text.match(/<script>([\s\S]*)<\/script>/)[1])).not.toThrow();
+  }
+});
+
+describe("comparing", () => {
+  const compare = (args: object) => rpc("tools/call", { name: "compare_homes", arguments: args });
+  const other = { ...listing, id: "hf_2", address: "20 Sample Ave, Austin, TX", rent_usd: 1600, description: "No pets." };
+
+  test("reuses the homes and criteria of a search, with no new request", async () => {
+    fetchFn.mockImplementation(async () => Response.json([listing, other]));
+    await search({ mode: "rent", city: "Austin", state: "TX", nice_to_haves: { pets: ["dogs"] } });
+    fetchFn.mockClear();
+    const { structuredContent } = await compare({ home_ids: ["hf_1", "hf_2"] });
+    expect(structuredContent.homes.map((h: { id: string }) => h.id)).toEqual(["hf_1", "hf_2"]);
+    expect(structuredContent.rows[1]).toMatchObject({ label: "Allows dogs (nice to have)", cells: [{ text: "Yes" }, { text: "No" }] });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  test("asks for a new search rather than comparing a home it does not know", async () => {
+    await search({ mode: "rent", city: "Austin", state: "TX" });
+    const result = await compare({ home_ids: ["hf_1", "made_up"] });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("Run search_homes again");
+    expect((await compare({ home_ids: ["hf_1", "hf_1"] })).isError).toBe(true);
+  });
 });
 
 test("a search returns checked homes with evidence", async () => {

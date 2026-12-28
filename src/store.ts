@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** RentCast answers are kept longer, because its free requests are few. */
-const cacheMs = (key: string) => (key.startsWith("rentcast:") ? 3 * DAY_MS : DAY_MS);
+/** RentCast answers are kept longer, because its free requests are few, and shown homes so they can be compared later. */
+const cacheMs = (key: string) => (/^(rentcast|home):/.test(key) ? 3 * DAY_MS : DAY_MS);
 const LONGEST_CACHE_MS = 3 * DAY_MS;
 
 /**

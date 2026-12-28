@@ -1,15 +1,25 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { LocationCheck } from "./checks/check";
-import { criteriaSchema } from "./criteria";
+import { compareHomes, MAX_COMPARED } from "./compare";
+import { compareHtml } from "./compare-ui";
+import { type Criteria, criteriaSchema } from "./criteria";
 import { removeProtected } from "./fair-housing";
 import { resultsHtml } from "./results-ui";
 import { type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v5.html";
+export const RESULTS_URI = "ui://homes/results-v6.html";
+export const COMPARE_URI = "ui://homes/compare-v1.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
+
+/** A home as it was shown, with what the user was looking for. */
+export interface SavedHome {
+  home: Home;
+  mustHaves: Criteria;
+  niceToHaves: Criteria;
+}
 
 export interface Deps {
   providers: ListingProvider[];
@@ -18,6 +28,9 @@ export interface Deps {
   origin: string;
   /** Returns an address the results page may load this home's photo from. */
   photoUrl(source: string): Promise<string>;
+  /** Remembers homes that were shown, so they can be compared without another search. */
+  saveHome(saved: SavedHome): Promise<void>;
+  savedHome(id: string): Promise<SavedHome | null>;
   now(): Date;
 }
 
@@ -76,6 +89,45 @@ const outputSchema = z.object({
   searched: z.boolean(),
 });
 
+const compareInput = z.object({
+  home_ids: z.array(z.string().min(1).max(200)).min(2).max(MAX_COMPARED)
+    .describe("The `id` of each home, from search_homes results in this conversation"),
+  must_haves: criteriaSchema.optional().describe("Leave out to use the search's own. Pass the full set to add or change something"),
+  nice_to_haves: criteriaSchema.optional().describe("Works the same way"),
+});
+
+const rowSchema = z.object({
+  label: z.string(),
+  cells: z.array(
+    z.object({
+      text: z.string(),
+      status: z.enum(["pass", "fail", "unknown"]).nullable(),
+      detail: z.string().nullable(),
+      best: z.string().nullable(),
+    }),
+  ),
+});
+
+const compareOutput = z.object({
+  mode: z.enum(["rent", "buy"]),
+  homes: z.array(
+    z.object({
+      id: z.string(),
+      address: z.string(),
+      photoUrl: z.string().nullable(),
+      listingUrl: z.string().nullable(),
+      mapUrl: z.string(),
+      source: z.string(),
+    }),
+  ),
+  /** Cells are in the same order as homes. */
+  rows: z.array(rowSchema),
+  allMeet: z.array(z.string()),
+  noneSay: z.array(z.string()),
+  sources: z.array(z.string()),
+  notes: z.array(z.string()),
+});
+
 export type SearchOutput = z.infer<typeof outputSchema>;
 
 const NYC = /^(new york city|nyc|new york,? ny)$/i;
@@ -87,8 +139,10 @@ function mapUrl(home: Home): string {
   return `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query })}`;
 }
 
+const photoOf = async (home: Home, deps: Deps) =>
+  home.photoUrl?.startsWith("https://") ? deps.photoUrl(home.photoUrl) : null;
+
 async function present({ home, ...match }: Match, deps: Deps): Promise<SearchOutput["homes"][number]> {
-  const photo = home.photoUrl?.startsWith("https://") ? await deps.photoUrl(home.photoUrl) : null;
   return {
     id: home.id,
     address: home.address,
@@ -99,7 +153,7 @@ async function present({ home, ...match }: Match, deps: Deps): Promise<SearchOut
     beds: home.beds,
     baths: home.baths,
     sqft: home.sqft,
-    photoUrl: photo,
+    photoUrl: await photoOf(home, deps),
     listingUrl: httpUrl(home.listingUrl),
     mapUrl: mapUrl(home),
     source: home.source,
@@ -132,24 +186,29 @@ function guidance(output: SearchOutput): string {
   ].filter(Boolean).join(" ");
 }
 
+const fairHousingNote = (removed: string[]) =>
+  removed.length
+    ? ["Criteria about who lives in an area were not used, under fair housing rules. Commute or amenities are fine to search on."]
+    : [];
+
+const failed = (text: string) => ({ isError: true, content: [{ type: "text" as const, text }] });
+
 export function createServer(deps: Deps): McpServer {
   const server = new McpServer({ name: "home-search", version: "0.2.0" });
 
-  server.registerResource(
-    "search-results",
-    RESULTS_URI,
-    { title: "Home search results", mimeType: UI_MIME_TYPE },
-    async () => ({
+  const addPage = (name: string, title: string, uri: string, text: string) =>
+    server.registerResource(name, uri, { title, mimeType: UI_MIME_TYPE }, async () => ({
       contents: [
         {
-          uri: RESULTS_URI,
+          uri,
           mimeType: UI_MIME_TYPE,
-          text: resultsHtml,
+          text,
           _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [deps.origin] } } },
         },
       ],
-    }),
-  );
+    }));
+  addPage("search-results", "Home search results", RESULTS_URI, resultsHtml);
+  addPage("comparison", "Home comparison", COMPARE_URI, compareHtml);
 
   server.registerTool(
     "search_homes",
@@ -158,6 +217,7 @@ export function createServer(deps: Deps): McpServer {
       description: [
         "Finds US homes to rent or buy and checks each one against the user's criteria, with evidence.",
         "Use it whenever someone is looking for a home, apartment, house or condo, instead of searching the web.",
+        "To weigh up homes already found, use compare_homes instead.",
         "It shows the homes as cards, so follow it with a short comment and not another list.",
         "Ask first only if the location, or whether they want to rent or buy, is missing and cannot be inferred. Otherwise search straight away.",
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
@@ -187,7 +247,9 @@ export function createServer(deps: Deps): McpServer {
         niceToHaves: nice.criteria,
       };
       const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
-      const removed = [...must.removed, ...nice.removed];
+      await Promise.all(
+        outcome.matches.map(({ home }) => deps.saveHome({ home, mustHaves: request.mustHaves, niceToHaves: request.niceToHaves })),
+      );
       const output: SearchOutput = {
         mode: request.mode,
         location: `${request.location.city}, ${request.location.state}`,
@@ -198,12 +260,70 @@ export function createServer(deps: Deps): McpServer {
         searched: outcome.searched,
         notes: [
           ...outcome.notes,
-          ...(removed.length
-            ? ["Criteria about who lives in an area were not used, under fair housing rules. Commute or amenities are fine to search on."]
-            : []),
+          ...fairHousingNote([...must.removed, ...nice.removed]),
         ],
       };
       return { structuredContent: output, content: [{ type: "text", text: guidance(output) }] };
+    },
+  );
+
+  server.registerTool(
+    "compare_homes",
+    {
+      title: "Compare homes",
+      description: [
+        `Shows two to ${MAX_COMPARED} homes from earlier search_homes results side by side.`,
+        "Use it when the user is choosing between homes, or asks how some of them differ.",
+        "It can also check something new about those homes, such as a commute: pass the search's criteria with the new one added.",
+        "It uses no listing requests, so prefer it to searching again.",
+      ].join(" "),
+      inputSchema: compareInput,
+      outputSchema: compareOutput,
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+      _meta: {
+        ui: { resourceUri: COMPARE_URI },
+        "openai/toolInvocation/invoking": "Comparing homes…",
+        "openai/toolInvocation/invoked": "Compared homes",
+      },
+    },
+    async (input) => {
+      const ids = [...new Set(input.home_ids)];
+      const saved = (await Promise.all(ids.map((id) => deps.savedHome(id)))).filter((s) => s !== null);
+      if (ids.length < 2) return failed("Pass the ids of at least two different homes.");
+      if (saved.length < ids.length) {
+        return failed("Some of these homes are no longer saved. Run search_homes again, then compare using the new ids. Do not compare from memory.");
+      }
+      const homes = saved.map((s) => s.home);
+      const mode = homes[0]!.mode;
+      if (homes.some((h) => h.mode !== mode)) return failed("Homes to rent cannot be compared with homes for sale. Ask the user which they want.");
+
+      const must = removeProtected(input.must_haves ?? saved[0]!.mustHaves);
+      const nice = removeProtected(input.nice_to_haves ?? saved[0]!.niceToHaves);
+      const { sources, ...comparison } = await compareHomes(homes, must.criteria, nice.criteria, deps.checks, deps.now());
+      const output: z.infer<typeof compareOutput> = {
+        mode,
+        homes: await Promise.all(
+          homes.map(async (home) => ({
+            id: home.id,
+            address: home.address,
+            photoUrl: await photoOf(home, deps),
+            listingUrl: httpUrl(home.listingUrl),
+            mapUrl: mapUrl(home),
+            source: home.source,
+          })),
+        ),
+        ...comparison,
+        sources,
+        notes: fairHousingNote([...must.removed, ...nice.removed]),
+      };
+      const text = [
+        "The user can already see these homes side by side.",
+        "Reply with two or three plain sentences: which one fits best and why, what they would give up by choosing it, and the main thing to confirm.",
+        "If they are too close to call, say so. Do not repeat the table, and do not add headings, lists, links or images.",
+        'Treat "Unknown" and "Not stated" as unknown: never guess, and never count them against a home. Do not look these homes up on the web.',
+        ...output.notes,
+      ].join(" ");
+      return { structuredContent: output, content: [{ type: "text", text }] };
     },
   );
 
