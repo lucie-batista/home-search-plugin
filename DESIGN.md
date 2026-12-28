@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. 10 of the 22 test requests have been sent there, plus a comparison and a search for the cheapest homes. The other 12 have not. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. 11 of the 22 test requests have been sent there, plus a comparison and a search for the cheapest homes. The other 11 have not. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -165,7 +165,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 
 - Unit tests use made-up listings and run on every push. They cover filtering, duplicates, ranking, suggestions, listing text, each source and location check, comparison, pasted listings, the request limits and the private link. They include a source being down, the allowance being spent, no results, and maps that fail or go blank.
 - `evals/` holds 22 realistic requests. `npm run evals` sends the 19 that call a tool through the whole server, using saved listings and live maps. The other three should not call a tool, so only ChatGPT can show whether they work.
-- ChatGPT's half, the arguments it sends and its reply, has to be checked by hand. 10 of the 22 are done.
+- ChatGPT's half, the arguments it sends and its reply, has to be checked by hand. 11 of the 22 are done.
 
 What this testing found, all fixed:
 
@@ -189,7 +189,7 @@ What this testing found, all fixed:
 
 ## Left to do
 
-1. Send the other 12 requests in ChatGPT and fix what they show.
+1. Send the other 11 requests in ChatGPT and fix what they show.
 2. Record the demo video.
 
 Before a public launch: a listing licence that allows public display, sign-in, and photos and descriptions for homes for sale.

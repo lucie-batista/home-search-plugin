@@ -10,6 +10,29 @@ Listing sites filter on price and bedrooms. People choose homes on things those 
 - **No**, and a search leaves the home out if it was a must-have.
 - **Unknown**, when nobody says. Unknown is never presented as a yes, and never hides a home.
 
+## Try it in ChatGPT
+
+You need the server address, which is sent to you separately. It is private because the listing data is licensed for prototypes, so please do not post it. There is nothing to install and no key to enter.
+
+1. In a browser on a computer, open [chatgpt.com/plugins](https://chatgpt.com/plugins), select the plus button, then **Add custom MCP server**.
+2. Name it `Home Search`. Under **Connection**, paste the server address, which ends in `/mcp`.
+3. For authentication, choose **No authentication**.
+4. Read the warning, accept it, and select **Create as a plugin**. Install the plugin if ChatGPT asks.
+5. Start a new chat, type `@`, choose **Home Search**, and send a request.
+
+If you do not see **Add custom MCP server**, your plan or workspace may not allow it. [OpenAI's help page](https://help.openai.com/en/articles/12584461-developer-mode-apps-and-full-mcp-connectors-in-chatgpt-beta) lists it for Business, Enterprise and Edu, and a workspace may need an admin to add it.
+
+Good requests to start with, each in a new chat:
+
+| Send this | What to look for |
+|---|---|
+| Find me a 2-bedroom to rent in Brooklyn under $3,200 that allows dogs, within a 40-minute bike ride of Union Square. Laundry would be nice. | Quotes from the listings, real bike times, and the trade-off on each card |
+| Find a 2-bed in Brooklyn under $3,200, 30 minutes from Midtown by subway. | It cannot check subway times, and says so on every card |
+| Apartment in Brooklyn under $3,500, walking distance to the subway and a supermarket. | The nearest station and store, by name and distance |
+| Find me a home. | It asks what you need instead of guessing |
+
+Then press **Compare** on two cards, or paste a listing's description from any site and ask if it fits. A new search can take up to 25 seconds. A repeat is quick. The free listing allowance is small, about 55 new rental searches a month.
+
 ## What it can check
 
 | You ask about | How it is checked |
@@ -88,7 +111,7 @@ HousingFeed's free usage covers about 55 new rental searches a month, then pause
 [evals/requests.json](evals/requests.json) holds 22 realistic requests, the arguments we expect, and what a good reply does. They include an impossible budget, an accessibility need, a request for a religious neighborhood, a pasted listing, and three that should not call a tool at all.
 
 - `npm run evals` sends the 19 that call a tool through the whole server, on listings saved earlier and with live map services. It checks that no shown home fails a must-have, that every quote really is in the listing, and that no search is a dead end. The saved listings are licensed data, so they are not in this repository, and the command skips without them.
-- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That is partly done: 10 of the 22, plus a comparison and a search for the cheapest homes.** The first request showed the cards and map correctly on a phone, but the reply repeated them. Tighter instructions removed its extra map and photos but not its list, so each result now leads with what a good reply says. The 10 cover renting, buying, bike times, nearby places, flood risk, a pasted listing, an impossible budget, a subway commute, a vague request and two it should turn down. What they showed was fixed.
+- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That is partly done: 11 of the 22, plus a comparison and a search for the cheapest homes.** The first request showed the cards and map correctly on a phone, but the reply repeated them. Tighter instructions removed its extra map and photos but not its list, so each result now leads with what a good reply says. The 11 cover renting, buying, bike times, nearby places, flood risk, a pasted listing, an impossible budget, a subway commute, a bare link, a vague request and two it should turn down. What they showed was fixed.
 
 ## Known limits
 
