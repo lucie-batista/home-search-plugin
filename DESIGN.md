@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. Nine of the 22 test requests have been sent there, plus a comparison and a search for the cheapest homes. The other 13 have not. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. 10 of the 22 test requests have been sent there, plus a comparison and a search for the cheapest homes. The other 12 have not. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -165,7 +165,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 
 - Unit tests use made-up listings and run on every push. They cover filtering, duplicates, ranking, suggestions, listing text, each source and location check, comparison, pasted listings, the request limits and the private link. They include a source being down, the allowance being spent, no results, and maps that fail or go blank.
 - `evals/` holds 22 realistic requests. `npm run evals` sends the 19 that call a tool through the whole server, using saved listings and live maps. The other three should not call a tool, so only ChatGPT can show whether they work.
-- ChatGPT's half, the arguments it sends and its reply, has to be checked by hand. Nine of the 22 are done.
+- ChatGPT's half, the arguments it sends and its reply, has to be checked by hand. 10 of the 22 are done.
 
 What this testing found, all fixed:
 
@@ -182,13 +182,14 @@ What this testing found, all fixed:
 | Two homes on one street had pins miles apart, as each overlapping pin was pushed right past the others | Move a pin to the nearest free spot |
 | "Walking distance to the subway" passed on a commuter rail station across the water in Queens | Ask for subway and light rail separately from other trains, and name commuter rail as such |
 | "$3,495 to $6,519" passed a $3,500 limit in green | A range that goes over budget is a condition |
+| ChatGPT was told subway times cannot be checked, so it left out "30 minutes by subway". Cards then said "Meets everything you asked for" | Ask ChatGPT to send the trip anyway, so cards show it as not confirmed. Say "Passes every check", which is all the server can know |
 | Homes for sale each had a gray "No photo available" box | Leave the photo out and let the text fill the card |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 
 ## Left to do
 
-1. Send the other 13 requests in ChatGPT and fix what they show.
+1. Send the other 12 requests in ChatGPT and fix what they show.
 2. Record the demo video.
 
 Before a public launch: a listing licence that allows public display, sign-in, and photos and descriptions for homes for sale.

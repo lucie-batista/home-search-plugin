@@ -10,7 +10,7 @@ const commuteSchema = z.object({
   to: z.string().trim().min(3).max(120)
     .describe("Destination with its city and state, e.g. 'Texas State Capitol, Austin, TX'. Use a landmark, workplace or street, not a home address"),
   max_minutes: z.number().int().min(5).max(60),
-  by: z.enum(["drive", "bike", "walk", "transit"]).describe("Ask if it is unclear and matters. Transit times cannot be checked"),
+  by: z.enum(["drive", "bike", "walk", "transit"]).describe("Ask if it is unclear and matters. Send `transit` for subway, bus or train trips even though those times cannot be checked: the card then shows the trip as not confirmed"),
 });
 
 export type Commute = z.infer<typeof commuteSchema>;

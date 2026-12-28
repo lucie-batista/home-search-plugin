@@ -90,7 +90,7 @@ describe("checking a pasted listing", () => {
     });
     expect(out.homes[0]).toMatchObject({ price: 465_000, mustHaves: [{ status: "pass" }, { status: "pass" }] });
     expect(out.notes.join(" ")).toContain("confirm it on the listing");
-    expect(out.reply).toMatchObject({ startWith: "It fits what they asked for.", because: "It meets: Up to $480,000, 3+ bedrooms." });
+    expect(out.reply).toMatchObject({ startWith: "It passes every check.", because: "It meets: Up to $480,000, 3+ bedrooms." });
   });
 
   test("does not show a price that disagrees with the text", async () => {
@@ -147,13 +147,13 @@ test("a page still opens by the address an earlier version gave it", async () =>
 test("a search returns checked homes with evidence", async () => {
   const result = await search({ mode: "rent", city: "Austin", state: "tx", must_haves: { max_price: 2000, pets: ["dogs"] } });
   expect(result.structuredContent.homes[0]).toMatchObject({
-    price: 1800, listingUrl: "https://landlord.example/1", tradeoff: "Meets everything you asked for.",
+    price: 1800, listingUrl: "https://landlord.example/1", tradeoff: "Passes every check.",
     mustHaves: [{ key: "max_price", status: "pass" }, { key: "pets:dogs", status: "pass", evidence: "Pet friendly." }],
   });
   expect(result.content[0].text).toContain("do not add headings, lists, tables");
   expect(Object.keys(result.structuredContent)[0]).toBe("reply");
   expect(result.structuredContent.reply).toMatchObject({
-    startWith: result.structuredContent.homes[0].address, because: expect.stringContaining("Allows dogs"), toCheck: "Meets everything you asked for.",
+    startWith: result.structuredContent.homes[0].address, because: expect.stringContaining("Allows dogs"), toCheck: "Passes every check.",
   });
   expect(result.content[0].text).toContain("ranked, best first");
   expect(result.content[0].text).toContain("1 of the 1 shown is confirmed on every must-have");

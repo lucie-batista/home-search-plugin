@@ -82,7 +82,7 @@ test("moderate flood risk ranks below low risk, and the card says so", () => {
   const facts: Facts = new Map([["a", fact("Moderate risk", "Moderate flood risk")], ["b", fact("Low risk", null)]]);
   const ranked = rank([home({ id: "a" }), home({ id: "b" })], request({ mustHaves: { avoid_flood_zone: true } }), NOW, facts);
   expect(ranked.map((m) => [m.home.id, m.tradeoff])).toEqual([
-    ["b", "Meets everything you asked for."], ["a", "Fits, with a condition: moderate flood risk."],
+    ["b", "Passes every check."], ["a", "Fits, with a condition: moderate flood risk."],
   ]);
 });
 

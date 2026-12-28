@@ -213,7 +213,7 @@ function replyForPasted(home: SearchOutput["homes"][number]): SearchOutput["repl
   const [failed, unknown, met] = [labels("fail"), labels("unknown"), labels("pass")];
   return {
     format: "Two or three sentences. The user is already looking at this listing's map, facts and every check, so no table, headings, badges, photo or map.",
-    startWith: failed ? `It does not fit: ${failed}.` : unknown ? "It may fit." : "It fits what they asked for.",
+    startWith: failed ? `It does not fit: ${failed}.` : unknown ? "It may fit." : "It passes every check.",
     because: met ? `It meets: ${met}.` : "Nothing is confirmed yet.",
     toCheck: unknown ? `Ask the agent about: ${unknown}.` : home.tradeoff,
   };
@@ -291,10 +291,11 @@ export function createServer(deps: Deps): McpServer {
         "Ask first only if the location, or whether they want to rent or buy, is missing and cannot be inferred. Otherwise search straight away.",
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",
-        "Use `commutes` for travel time by car, bike or foot. Driving times ignore traffic: say so when it matters.",
+        "Use `commutes` for every travel time the user gives. Driving times ignore traffic: say so when it matters.",
+        "Subway, bus and train times cannot be checked, but still send them, so the cards show the trip as not confirmed. Add `nearby` subway or train to nice_to_haves, and say the time was not checked.",
         "Use `nearby` for a supermarket, park, subway, train or bus stop, and say distances are straight lines, which can cross water, and `avoid_major_roads` when the user wants quiet: say it covers roads only.",
         "It covers whole homes only, never rooms or beds in shared homes. If the user asks for one, do not search: say so, and offer to look for a cheap studio instead.",
-        "Transit times, schools, crime and other kinds of place cannot be checked: say so if the user asks for them.",
+        "Schools, crime and other kinds of place cannot be checked: say so if the user asks for them.",
         "Never pass criteria about the race, religion, nationality or family status of residents.",
         "Each search uses a small free allowance, so do not repeat one with the same arguments.",
       ].join(" "),
