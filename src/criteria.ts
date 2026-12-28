@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { commuteKey } from "./checks/commute";
+import { FLOOD_KEY } from "./checks/flood";
 import type { Fact } from "./checks/check";
 import { mentions, petPolicy } from "./listing-text";
 import { type CriterionResult, type CriterionStatus, type Home, PROPERTY_TYPES } from "./types";
@@ -28,6 +29,7 @@ export const criteriaSchema = z.object({
   max_days_listed: z.number().int().positive().optional(),
   pets: z.array(z.enum(["dogs", "cats"])).min(1).optional().describe("Pets that must be allowed"),
   commutes: z.array(commuteSchema).min(1).max(2).optional().describe("Travel time limits"),
+  avoid_flood_zone: z.literal(true).optional().describe("Outside FEMA's high-risk flood zones"),
   features: z
     .array(
       z.object({
@@ -139,7 +141,7 @@ export function evaluate(
       status: fact?.status ?? "unknown",
       value: fact?.display ?? null,
       display: fact?.display ?? null,
-      note: fact?.note ?? null,
+      note: fact ? fact.note : "Not checked for this home.",
       source: fact?.source ?? null,
       checkedAt: fact?.checkedAt ?? now.toISOString(),
     });
@@ -147,6 +149,7 @@ export function evaluate(
   for (const commute of c.commutes ?? []) {
     fromFact(commuteKey(commute), `Within ${commute.max_minutes} min ${commute.by} of ${commute.to.split(",")[0]}`);
   }
+  if (c.avoid_flood_zone) fromFact(FLOOD_KEY, "Outside high-risk flood zones");
   for (const { label, terms } of c.features ?? []) {
     const { status, evidence } = mentions(home, terms);
     add(`feature:${label}`, label, status, status === "unknown" ? null : status === "pass", evidence);

@@ -163,7 +163,7 @@ export function createServer(deps: Deps): McpServer {
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",
         "Use `commutes` for travel time by car, bike or foot. Driving times ignore traffic: say so when it matters.",
-        "Transit times, nearby places, noise and flood risk cannot be checked yet: say so if the user asks for them.",
+        "Transit times, nearby places and noise cannot be checked yet: say so if the user asks for them.",
         "Never pass criteria about the race, religion, nationality or family status of residents.",
         "Each search uses a small free allowance, so do not repeat one with the same arguments.",
       ].join(" "),

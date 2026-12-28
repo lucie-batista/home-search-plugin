@@ -1,5 +1,8 @@
 import type { LoadJson } from "../providers/rows";
 
+/** Services run by volunteers, which allow about one request a second. */
+const ONE_A_SECOND = new Set(["nominatim", "valhalla"]);
+
 /** Waits for this app's next turn with a service, or says no if the queue is too long. */
 export type TakeTurn = (service: string) => Promise<boolean>;
 
@@ -16,7 +19,7 @@ export function openData(cached: LoadJson, takeTurn: TakeTurn, fetchFn: typeof f
   return {
     getJson: (service, url) =>
       cached(url, async () => {
-        if (!(await takeTurn(service))) throw new Error(`${service} queue is full`);
+        if (ONE_A_SECOND.has(service) && !(await takeTurn(service))) throw new Error(`${service} queue is full`);
         const response = await fetchFn(url, {
           headers: { "user-agent": "home-search-demo/1.0" },
           signal: AbortSignal.timeout(10_000),

@@ -1,5 +1,6 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { commuteCheck } from "./checks/commute";
+import { floodCheck } from "./checks/flood";
 import { openData } from "./checks/http";
 import { housingFeed } from "./providers/housingfeed";
 import { rentCast } from "./providers/rentcast";
@@ -97,7 +98,7 @@ export async function handle(
           ? [rentCast(secrets.RENTCAST_API_KEY, () => storage.reserveRentCast(), cached, fetchFn)]
           : []),
       ],
-      checks: [commuteCheck(maps)],
+      checks: [commuteCheck(maps), floodCheck(maps)],
       photoUrl: async (url) => {
         // Mixed with the access code so an id cannot be worked out from a photo's address.
         const id = await sha256(`${accessCode}|${url}`);
