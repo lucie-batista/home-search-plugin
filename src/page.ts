@@ -36,7 +36,6 @@ export const page = ({ title, loading, failure, styles, script }: Page): string 
   p { margin: 4px 0 0; }
   .muted { color: var(--muted); }
   .photo { width: 168px; height: 126px; border-radius: 8px; object-fit: cover; background: var(--fill); }
-  .nophoto { display: grid; place-items: center; text-align: center; font-size: .85rem; color: var(--muted); }
   .pass { color: var(--pass); } .fail { color: var(--fail); } .unknown { color: var(--unknown); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
   button { font: inherit; font-size: .9rem; color: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
@@ -77,17 +76,12 @@ ${styles}
     button.addEventListener("click", () => send({ id: nextId++, method: "ui/open-link", params: { url } }));
   }
 
+  /** With no photo, the text takes the space. An empty box would say nothing useful. */
   function addPhoto(parent, home) {
-    const missing = () => {
-      const box = document.createElement("div");
-      box.className = "photo nophoto";
-      box.textContent = "No photo available";
-      return box;
-    };
-    if (!home.photoUrl) return parent.append(missing());
+    if (!home.photoUrl) return;
     const img = add(parent, "img", "", "photo");
     img.alt = "Photo from the listing for " + home.address;
-    img.addEventListener("error", () => img.replaceWith(missing()));
+    img.addEventListener("error", () => img.remove());
     img.src = home.photoUrl;
   }
 

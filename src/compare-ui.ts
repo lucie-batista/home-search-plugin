@@ -12,7 +12,7 @@ export const compareHtml = page({
   .scroll { overflow-x: auto; }
   table { border-collapse: collapse; table-layout: fixed; width: 100%; }
   th, td { text-align: left; vertical-align: top; font-weight: normal; padding: 0 12px 0 0; overflow-wrap: anywhere; }
-  thead th { padding-bottom: 12px; }
+  thead th { padding-bottom: 12px; vertical-align: bottom; }
   thead .photo { width: 100%; height: auto; aspect-ratio: 4 / 3; margin-bottom: 6px; }
   thead img { display: block; }
   .address { display: block; font-weight: 600; }

@@ -7,13 +7,14 @@ export const resultsHtml = page({
   loading: "Checking homes against your criteria…",
   failure: "The search could not be completed. Try again in a moment.",
   styles: `${mapStyles}
-  article { padding: 14px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 168px 1fr; gap: 4px 16px; }
+  article { padding: 14px 0; border-top: 1px solid var(--line); display: grid; gap: 4px 16px; }
+  article:has(.photo) { grid-template-columns: 168px 1fr; }
   article:last-of-type { margin-bottom: 10px; }
   .price { font-weight: 600; font-size: 1.1rem; margin: 0; }
   ul { list-style: none; margin: 4px 0 0; padding: 0; }
   li { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 3px 0; }
   .quote { grid-column: 1 / -1; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
-  @media (max-width: 460px) { article { grid-template-columns: 1fr; } .photo { width: 100%; height: 180px; } }
+  @media (max-width: 460px) { article:has(.photo) { grid-template-columns: 1fr; } .photo { width: 100%; height: 180px; } }
 `,
   script: `${mapScript}
   function listedText(home) {

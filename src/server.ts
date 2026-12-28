@@ -12,8 +12,8 @@ import { checkHome, type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v11.html";
-export const COMPARE_URI = "ui://homes/compare-v4.html";
+export const RESULTS_URI = "ui://homes/results-v12.html";
+export const COMPARE_URI = "ui://homes/compare-v5.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
 /** A home as it was shown, with what the user was looking for. */
@@ -222,10 +222,10 @@ function guidance(output: SearchOutput, { cheapestFirst }: SearchRequest): strin
   }
   const confirmed = output.homes.filter((h) => h.mustHaves.every((c) => c.status === "pass")).length;
   return [
-    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.mayHaveMore ? " or more" : ""} matching homes as cards with photos, facts and links, under a map of them.`,
+    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.mayHaveMore ? " or more" : ""} matching homes as cards with ${output.homes.some((h) => h.photoUrl) ? "photos, facts and links" : "facts"}, under a map of them.`,
     "Your whole reply is two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
     "A second list or map would only repeat the cards, so do not add headings, lists, tables, links, images, maps or cards of your own, and do not look these homes or addresses up on the web or in a places search: that brings back other units and unrelated businesses.",
-    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then ${cheapestFirst ? "lowest price" : "most nice-to-haves, then newest"}. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
+    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then ${cheapestFirst ? "lowest price" : "fewest conditions, then most nice-to-haves, then newest"}. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
     output.mayHaveMore ? "The source returns a limited number of listings per search. Mention that only if the user asks for more." : "",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
     "Rooms in shared homes are never shown, so do not offer to find one.",

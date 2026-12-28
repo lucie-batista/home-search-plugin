@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. So have the comparison, a pasted listing, drive and bike times, flood risk, cheapest first and an impossible budget. The rest of the 22 test requests have not. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. So have the comparison, a pasted listing, drive and bike times, flood risk, homes for sale, cheapest first and an impossible budget. The rest of the 22 test requests have not. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -69,7 +69,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 
 RentCast listings have no photos, description, amenities or listing URL. For those:
 
-- Cards show "No photo available", the facts, and a Map button that opens Google Maps. The map above the cards shows where they are.
+- Cards leave out the photo and give the facts the full width, and a Map button that opens Google Maps. The map above the cards shows where they are.
 - "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a size, year or HOA fee that is not in the text, and a price that disagrees with it.
 - Every card from a search shows how long ago the home was listed, so staleness is visible.
 
@@ -128,7 +128,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 | Decision | Choice | Why |
 |---|---|---|
 | Missing data for a must-have | Keep the home, mark unknown, rank below passes | Hiding it loses real options |
-| Ranking | Fewest doubts (unknown must-haves, a listing old enough to be gone, or a price its own text contradicts), then nice-to-haves met, then newest. "Cheap" with no figure puts price right after doubts | Explainable without a made-up score |
+| Ranking | Fewest doubts (unknown must-haves, a listing old enough to be gone, or a price its own text contradicts), then nice-to-haves met, then newest. A must-have met with a condition, such as moderate flood risk or a dog weight limit, ranks below one met outright. "Cheap" with no figure puts price right after doubts | Explainable without a made-up score |
 | Duplicates | Normalized address, unit and bedrooms; keep the newest record | Same address with different units is not a duplicate |
 | Variety | Show one home per building, and say how many more match there | Five results should be five places to consider |
 | Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
@@ -176,6 +176,9 @@ What this testing found, all fixed:
 | In ChatGPT, "cheap room in a shared apartment" returned a $4,796 apartment, then an offer to find shared rooms | Add `cheapest_first`, and tell ChatGPT that rooms are never shown |
 | ChatGPT then used `cheapest_first` for "under $3,000", hiding better homes within the budget | Say in the option itself that a budget is not a request for the cheapest |
 | Three homes in a row showed the same picture: their landlord's logo | A picture used for homes on different streets is not a photo of either, so use the next one or say there is none |
+| "It can't flood" put four moderate-risk homes in green, three of them above the only low-risk one | Moderate risk is a condition: shown in amber, named in the card's summary and ranked below low risk |
+| Two homes on one street had pins miles apart, as each overlapping pin was pushed right past the others | Move a pin to the nearest free spot |
+| Homes for sale each had a gray "No photo available" box | Leave the photo out and let the text fill the card |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 
