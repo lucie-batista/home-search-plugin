@@ -58,6 +58,7 @@ test("each tool points at a page that exists, with a script that parses", async 
     const uri = tool._meta.ui.resourceUri;
     const { contents } = await rpc("resources/read", { uri });
     expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
+    expect(contents[0]._meta["openai/widgetDescription"]).toContain("Nothing here needs repeating");
     expect(contents[0]._meta.ui.csp.resourceDomains)
       .toEqual(["https://homes.test", ...(uri.includes("results") ? ["https://basemap.nationalmap.gov"] : [])]);
     expect(() => new Function(contents[0].text.match(/<script>([\s\S]*)<\/script>/)[1])).not.toThrow();
@@ -130,7 +131,9 @@ test("a search returns checked homes with evidence", async () => {
     price: 1800, listingUrl: "https://landlord.example/1", tradeoff: "Meets everything you asked for.",
     mustHaves: [{ key: "max_price", status: "pass" }, { key: "pets:dogs", status: "pass", evidence: "Pet friendly." }],
   });
-  expect(result.content[0].text).toContain("Do not add headings, lists, tables");
+  expect(result.content[0].text).toContain("do not add headings, lists, tables");
+  expect(result.content[0].text).toContain("ranked, best first");
+  expect(result.content[0].text).toContain("1 of the 1 shown is confirmed on every must-have");
 });
 
 test("the same search twice asks the source once", async () => {

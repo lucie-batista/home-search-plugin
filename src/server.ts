@@ -12,8 +12,8 @@ import { checkHome, type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v8.html";
-export const COMPARE_URI = "ui://homes/compare-v2.html";
+export const RESULTS_URI = "ui://homes/results-v9.html";
+export const COMPARE_URI = "ui://homes/compare-v3.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
 /** A home as it was shown, with what the user was looking for. */
@@ -192,10 +192,13 @@ function guidance(output: SearchOutput): string {
       "Do not invent homes.",
     ].join(" ");
   }
+  const confirmed = output.homes.filter((h) => h.mustHaves.every((c) => c.status === "pass")).length;
   return [
     `The user can already see ${output.homes.length} of ${output.totalMatches}${output.complete ? "" : " or more"} matching homes as cards with photos, facts and links, under a map of them.`,
-    "Reply with two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
-    "Do not add headings, lists, tables, links, images or maps, and do not look these homes up on the web: results for other units in the same building would mislead the user.",
+    "Your whole reply is two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
+    "A second list or map would only repeat the cards, so do not add headings, lists, tables, links, images, maps or cards of your own, and do not look these homes or addresses up on the web or in a places search: that brings back other units and unrelated businesses.",
+    `They are ranked, best first: fewest unconfirmed must-haves, then most nice-to-haves, then newest. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
+    output.complete ? "" : "The source returns a limited number of listings per search, so there may be more. Mention that only if the user asks for more.",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
     output.suggestions.length ? `There are few matches. Mention: ${output.suggestions.join(" ")}` : "",
     ...output.notes,
@@ -212,19 +215,21 @@ const failed = (text: string) => ({ isError: true, content: [{ type: "text" as c
 export function createServer(deps: Deps): McpServer {
   const server = new McpServer({ name: "home-search", version: "0.2.0" });
 
-  const addPage = (name: string, title: string, uri: string, text: string, images: string[] = []) =>
+  const addPage = (name: string, title: string, uri: string, text: string, shows: string, images: string[] = []) =>
     server.registerResource(name, uri, { title, mimeType: UI_MIME_TYPE }, async () => ({
       contents: [
         {
           uri,
           mimeType: UI_MIME_TYPE,
           text,
-          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [deps.origin, ...images] } } },
+          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [deps.origin, ...images] } }, "openai/widgetDescription": shows },
         },
       ],
     }));
-  addPage("search-results", "Home search results", RESULTS_URI, resultsHtml, [MAP_ORIGIN]);
-  addPage("comparison", "Home comparison", COMPARE_URI, compareHtml);
+  addPage("search-results", "Home search results", RESULTS_URI, resultsHtml,
+    "Shows every home in the result: a map with numbered pins, then a card for each with its photo, price, address, how it meets each criterion, and links. Nothing here needs repeating in the reply.", [MAP_ORIGIN]);
+  addPage("comparison", "Home comparison", COMPARE_URI, compareHtml,
+    "Shows the homes side by side in a table, with photos, facts, how each meets every criterion, and links. Nothing here needs repeating in the reply.");
 
   server.registerTool(
     "search_homes",
@@ -234,7 +239,7 @@ export function createServer(deps: Deps): McpServer {
         "Finds US homes to rent or buy and checks each one against the user's criteria, with evidence.",
         "Use it whenever someone is looking for a home, apartment, house or condo, instead of searching the web.",
         "To weigh up homes already found, use compare_homes instead.",
-        "It shows the homes as cards, so follow it with a short comment and not another list.",
+        "It shows the user a map and a card for each home, so the reply after it is two or three sentences, never another list, map or set of cards.",
         "Ask first only if the location, or whether they want to rent or buy, is missing and cannot be inferred. Otherwise search straight away.",
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",

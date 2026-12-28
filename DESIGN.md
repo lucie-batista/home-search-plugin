@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The basic search has been used in ChatGPT. The map, comparison, pasted listings, location checks and the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone. The comparison, pasted listings, location checks and the rest of the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -55,6 +55,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 |---|---|
 | Homes in Ithaca returned for Brooklyn, with a Brooklyn zip code and coordinates | Drop homes whose own city contradicts the search |
 | "$1,300" rent that the description says is per bedroom ($2,600 in total) | Treat the price as unknown and quote the description |
+| A co-op at $1,892 whose text says "the maintenance includes all utilities". Owners pay maintenance, renters do not | Treat the price as unknown and quote the description |
 | "4 bedrooms, $1,200" in Manhattan: one room listed as the whole home | Under $450 a bedroom with 3 or more bedrooms, treat the price as unknown and say why |
 | Rentals whose link is a for-sale page | Drop them |
 | Sales marked active and seen today, but listed a median of 753 days ago in New York | Ask for sales from the last 180 days and rentals from the last 90, and say so. Include older ones only if nothing else fits, flagged and ranked lower |
@@ -170,6 +171,7 @@ What this testing found, all fixed:
 | A later search changed what an earlier comparison meant | Give each shown home an id for that search |
 | An impossible budget got no suggestion | Look at any price, then describe the closest home |
 | "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
+| In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. ChatGPT can still ignore this, so it needs trying again |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 
 ## Left to do
