@@ -135,6 +135,12 @@ export function rentCaveat(rent: number | null | undefined, beds: number | null 
   const advertised = rent ? `Advertised at $${rent.toLocaleString("en-US")}` : "Advertised without a clear price";
   const perBedroom = perBedroomRent(description);
   if (perBedroom) return `${advertised}, but the listing says: “${perBedroom}”`;
+  // A buyer pays a co-op's maintenance fee, not a renter. Such listings can show that fee as the rent.
+  if (description && /\bco-?ops?\b/i.test(description)) {
+    const pattern = /\bmaintenance (?:fees?|charges?|includes?|covers?|is)\b/i;
+    const fee = passages({ features: [], description }).find((passage) => pattern.test(passage));
+    if (fee) return `${advertised}, but this may be a co-op owner's monthly fee and not rent. The listing says: “${quote(fee, fee.search(pattern))}”`;
+  }
   // Shared homes are often listed with every bedroom but the price of one.
   if (rent && beds && beds >= 3 && rent / beds < 450) return `${advertised}, which is low for ${beds} bedrooms. It may be the price of one room.`;
   return null;

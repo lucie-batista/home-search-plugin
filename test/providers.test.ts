@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { rentCaveat } from "../src/listing-text";
 import { type HousingFeedListing, housingFeedInput, toHome as fromHousingFeed } from "../src/providers/housingfeed";
 import { QuotaSpentError, rentCast, rentCastPath, toHome as fromRentCast } from "../src/providers/rentcast";
 import { request } from "./homes";
@@ -36,6 +37,13 @@ describe("HousingFeed", () => {
   test("does not trust a per-bedroom price", () => {
     const result = fromHousingFeed({ ...listing, description: "Rent is $1,300 per bedroom per month." }, brooklyn);
     expect(result).toMatchObject({ price: null, priceCaveat: expect.stringContaining("$1,300 per bedroom") });
+  });
+
+  test("doubts a rent that may be a co-op owner's fee", () => {
+    const coop = "Spacious 2 bedroom Co-Op near the park. The maintenance includes all utilities.";
+    expect(rentCaveat(1892, 2, coop)).toContain("The maintenance includes all utilities");
+    expect(rentCaveat(1892, 2, "Co-op building with on-site maintenance.")).toBeNull();
+    expect(rentCaveat(1892, 2, "Rental building. The maintenance is excellent.")).toBeNull();
   });
 
   test("sends must-haves to the source", () => {
