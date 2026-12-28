@@ -89,7 +89,7 @@ export function rentCastPath({ mode, location, mustHaves: m, includeOld }: Searc
   }
   if (m.min_beds !== undefined || m.max_beds !== undefined) params.set("bedrooms", range(m.min_beds, m.max_beds));
   if (m.property_types) {
-    const names = Object.entries(TYPES).filter(([, type]) => m.property_types?.includes(type)).map(([name]) => name);
+    const names = Object.entries(TYPES).filter(([, type]) => (m.property_types as string[]).includes(type)).map(([name]) => name);
     if (names.length) params.set("propertyType", names.join("|"));
   }
   return `listings/${mode === "buy" ? "sale" : "rental/long-term"}?${params}`;

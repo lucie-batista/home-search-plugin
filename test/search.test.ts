@@ -109,13 +109,11 @@ test("checks more homes when too few of the first ones pass", async () => {
   expect(outcome.matches.map((m) => m.mustHaves[0]?.status)).toEqual(Array(5).fill("pass"));
 });
 
-test("leaves out rooms in shared homes unless asked for one", async () => {
+test("leaves out rooms in shared homes", async () => {
   const homes = [home({ id: "room", propertyType: "room", price: 900 }), home({ id: "flat", address: "2 Elm St" })];
   const outcome = await searchHomes(request(), [provider(homes)], NOW);
   expect(outcome.matches.map((m) => m.home.id)).toEqual(["flat"]);
   expect(outcome.notes).toEqual(["1 listing for a room in a shared home was left out."]);
-  const rooms = await searchHomes(request({ mustHaves: { property_types: ["room"] } }), [provider(homes)], NOW);
-  expect(rooms.matches.map((m) => m.home.id)).toEqual(["room"]);
 });
 
 describe("a scarce source", () => {

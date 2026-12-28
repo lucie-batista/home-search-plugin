@@ -55,7 +55,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 | Rentals whose link is a for-sale page | Drop them |
 | Sales marked active and seen today, but listed a median of 753 days ago in New York | Ask for sales from the last 180 days and rentals from the last 90, and say so. Include older ones only if nothing else fits, flagged and ranked lower |
 | "Pets: small dogs" and "laundry hookup" read as a plain yes | Show the limit instead of yes; hookups alone are unknown |
-| A room at $1,129 in a shared flat listed as "2 bed" looked like the best deal in Brooklyn | Leave rooms out unless asked for, and say how many. Treat a student site that leases per person as rooms, because the feed calls some of them houses |
+| A room at $1,129 in a shared flat listed as "2 bed" looked like the best deal in Brooklyn | Show whole homes only, and say how many rooms were left out. Treat a student site that leases per person as rooms, because the feed calls some of them houses |
 | A quarter of Austin sales are empty land | Drop land |
 | 1 of 500 New York rentals was a two-bedroom under $3,000 | Send filters to the source instead of filtering afterwards |
 

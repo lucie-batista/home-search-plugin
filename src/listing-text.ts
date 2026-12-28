@@ -115,6 +115,14 @@ export function rentCaveat(rent: number | null | undefined, beds: number | null 
   return null;
 }
 
+const ROOM_RENTAL =
+  /\b(?:rooms? (?:for|to) rent(?!-)|(?:private|furnished|economy) (?:bed)?rooms? in (?:a|an|our|this)\b|shared (?:bed)?room|shared (?:apartment|house|flat|home)|co-?living|(?:rent|lease|leased|rented) by the (?:bed)?room|(?:per[- ]person|individual|by-the-bed) leas(?:e|es|ing))\b/i;
+
+/** Finds text saying the listing is for one room or bed, not the whole home. */
+export function isRoomRental(home: Pick<Home, "features" | "description">): boolean {
+  return passages(home).some((passage) => ROOM_RENTAL.test(passage));
+}
+
 /** Finds rent quoted per bedroom or person, which makes the headline price misleading. */
 export function perBedroomRent(description: string | null): string | null {
   const pattern = /\$\s?[\d,]+(?:\.\d+)?\s*(?:\/|per|a|each per)\s*(?:month\s*(?:\/|per)\s*)?(?:bed(?:room)?|room|person|tenant)\b|\b(?:rent|price|rate)[^.]{0,30}\bper (?:bed(?:room)?|person|tenant)\b/i;

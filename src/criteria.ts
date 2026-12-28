@@ -33,7 +33,7 @@ export const criteriaSchema = z.object({
   max_beds: z.number().int().nonnegative().optional(),
   min_baths: z.number().nonnegative().optional(),
   min_sqft: z.number().positive().optional(),
-  property_types: z.array(z.enum(PROPERTY_TYPES)).min(1).optional().describe("`room` is one room in a shared home. Rooms are left out unless listed here"),
+  property_types: z.array(z.enum(PROPERTY_TYPES).exclude(["room"])).min(1).optional(),
   neighborhoods: z.array(z.string().min(2).max(60)).min(1).max(10).optional()
     .describe("Any of these neighborhoods"),
   max_hoa_monthly: z.number().nonnegative().optional().describe("Homes for sale only"),
@@ -125,7 +125,7 @@ export function evaluate(
     add(
       "property_types",
       label.charAt(0).toUpperCase() + label.slice(1),
-      type === null ? "unknown" : c.property_types.includes(type) ? "pass" : "fail",
+      type === null ? "unknown" : (c.property_types as string[]).includes(type) ? "pass" : "fail",
       type,
     );
   }

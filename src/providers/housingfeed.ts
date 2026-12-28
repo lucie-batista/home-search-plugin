@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rentCaveat } from "../listing-text";
+import { isRoomRental, rentCaveat } from "../listing-text";
 import type { Home, ListingProvider, Location, PropertyType, SearchRequest } from "../types";
 import { type LoadJson, parseRows } from "./rows";
 
@@ -44,6 +44,10 @@ function inLocation(listing: HousingFeedListing, { city, state }: Location): boo
  */
 const PER_PERSON_SITE = /^https?:\/\/(www\.)?rentcollegepads\.com\//i;
 
+const isRoom = (listing: HousingFeedListing) =>
+  PER_PERSON_SITE.test(listing.url ?? "") ||
+  isRoomRental({ features: listing.amenities ?? [], description: listing.description ?? null });
+
 export function toHome(listing: HousingFeedListing, location: Location): Home | null {
   if (!listing.address || !inLocation(listing, location)) return null;
   // Some "rentals" link to a for-sale page, so nothing else about them can be trusted.
@@ -68,7 +72,7 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
     beds: listing.beds ?? null,
     baths: listing.baths ?? null,
     sqft: listing.sqft_min || null,
-    propertyType: PER_PERSON_SITE.test(listing.url ?? "") ? "room" : (TYPES[listing.property_type ?? ""] ?? null),
+    propertyType: isRoom(listing) ? "room" : (TYPES[listing.property_type ?? ""] ?? null),
     yearBuilt: null,
     hoaMonthly: null,
     features: listing.amenities ?? [],
