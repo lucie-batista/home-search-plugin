@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { metersToLine } from "../src/checks/geometry";
-import { MAX_REQUESTS, openData } from "../src/checks/http";
+import { isBlankMap, MAX_REQUESTS, openData } from "../src/checks/http";
 import { nearbyKey, placesCheck, ROADS_KEY } from "../src/checks/places";
 import { home, NOW } from "./homes";
 
@@ -38,6 +38,30 @@ test("missing data is unknown, never a fail", async () => {
   expect((await check({ features: [store], exceededTransferLimit: true })).fact("far")?.status).toBe("unknown");
   expect((await check({ error: { code: 400 } })).fact("near")?.status).toBe("unknown");
   expect((await check(new Error("HTTP 503"))).fact("near")?.status).toBe("unknown");
+});
+
+test("no road near a home is quiet only if the map has roads further out", async () => {
+  const far = { features: [{ attributes: { RouteName: "Main", F_SYSTEM: 3, AADT: 9000 }, geometry: { paths: [[[-97.8, 30.3], [-97.8, 30.31]]] } }] };
+  const statusWhen = async (wider: object) => {
+    const getJson = vi.fn().mockResolvedValueOnce({ features: [] }).mockResolvedValueOnce(wider);
+    const facts = await placesCheck({ getJson }).run([home({ id: "a" })], { avoid_major_roads: true }, NOW);
+    return facts.get("a")?.[ROADS_KEY]?.status;
+  };
+  expect(await statusWhen(far)).toBe("pass");
+  expect(await statusWhen({ features: [] })).toBe("unknown");
+});
+
+test("an error inside a successful reply is a failure", async () => {
+  const fetchFn = vi.fn(async () => Response.json({ error: { code: 500 } }));
+  await expect(openData((_key, load) => load(), async () => true, fetchFn).getJson("fema", "https://example.test")).rejects.toThrow("error");
+  expect(fetchFn).toHaveBeenCalledTimes(2);
+});
+
+test("a blank map is not mistaken for an answer worth saving", () => {
+  expect(isBlankMap({ features: [] })).toBe(true);
+  expect(isBlankMap({ features: [{}] })).toBe(false);
+  // An empty listing search is saved, because asking again costs a request.
+  expect(isBlankMap([])).toBe(false);
 });
 
 test("a home inside a park is next to it", async () => {

@@ -10,6 +10,8 @@ export const ROADS_KEY = "avoid_major_roads";
 /** A highway is heard much further away than a busy street. */
 const HIGHWAY_METERS = 300;
 const STREET_METERS = 100;
+/** Almost any home has a main road this close, so finding none means the map is blank. */
+const SOME_ROAD_METERS = 8000;
 
 /** A public ArcGIS layer, the format US agencies publish maps in. */
 interface Layer {
@@ -212,6 +214,9 @@ export function placesCheck(client: OpenDataClient): LocationCheck {
       if (criteria.avoid_major_roads) {
         answers.push(answer(homes, ROADS_KEY, "US DOT traffic data", now, async (located) => {
           const found = await findNear(client, ROADS, located, HIGHWAY_METERS);
+          if (!found.places.length && !(await findNear(client, ROADS, located.slice(0, 1), SOME_ROAD_METERS)).places.length) {
+            return () => unknown("Not enough road data here to say.");
+          }
           return (home) => judgeRoads(home, found);
         }));
       }

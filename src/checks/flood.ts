@@ -25,8 +25,9 @@ export function readZones(zones: Zone[]): Pick<Fact, "status" | "display" | "not
   if (high) {
     return { status: "fail", display: "High risk", note: `FEMA zone ${high.FLD_ZONE}: at least a 1% chance of flooding each year.` };
   }
+  if (!zones.length) return { status: "unknown", display: null, note: "FEMA's map shows nothing for this address right now." };
   const mapped = zones.filter((z) => z.FLD_ZONE === "X");
-  if (!mapped.length || mapped.length < zones.length) {
+  if (mapped.length < zones.length) {
     return { status: "unknown", display: null, note: "FEMA has not rated flood risk here." };
   }
   if (mapped.some((z) => /0\.2 PCT|LEVEE|1 PCT/i.test(z.ZONE_SUBTY ?? ""))) {

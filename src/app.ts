@@ -1,7 +1,7 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { commuteCheck } from "./checks/commute";
 import { floodCheck } from "./checks/flood";
-import { openData } from "./checks/http";
+import { isBlankMap, openData } from "./checks/http";
 import { placesCheck } from "./checks/places";
 import { housingFeed } from "./providers/housingfeed";
 import { rentCast } from "./providers/rentcast";
@@ -75,6 +75,7 @@ export async function handle(
     const hit = await storage.readCache(key);
     if (hit) return JSON.parse(hit);
     const value = await load();
+    if (isBlankMap(value)) return value;
     // An answer that cannot be saved, for example because it is too big, is still good.
     await storage.writeCache(key, JSON.stringify(value)).catch((error: unknown) => console.error("cache", error));
     return value;

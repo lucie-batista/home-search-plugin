@@ -12,6 +12,13 @@ export const MAX_REQUESTS = 40;
  */
 const TIME_LIMIT_MS = 40_000;
 
+/**
+ * Whether a map found nothing. FEMA's map has gone blank for a whole county and
+ * come back later, so an empty answer is not worth remembering.
+ */
+export const isBlankMap = (body: unknown): boolean =>
+  !!body && typeof body === "object" && "features" in body && Array.isArray(body.features) && !body.features.length;
+
 /** Waits for this app's next turn with a service, or says no if the queue is too long. */
 export type TakeTurn = (service: string) => Promise<boolean>;
 
@@ -37,7 +44,10 @@ export function openData(cached: LoadJson, takeTurn: TakeTurn, fetchFn: typeof f
       signal: AbortSignal.timeout(time),
     });
     if (!response.ok) throw new Error(`${service} HTTP ${response.status}`);
-    return response.json();
+    const body: unknown = await response.json();
+    // Map servers often report a failure inside a successful reply.
+    if (body && typeof body === "object" && "error" in body) throw new Error(`${service} replied with an error`);
+    return body;
   }
 
   return {
