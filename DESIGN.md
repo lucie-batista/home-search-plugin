@@ -174,6 +174,7 @@ What this testing found, all fixed:
 | "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
 | In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. That removed the map, not the list, so results now also lead with the home to start with, why, and what to check. ChatGPT can still ignore this |
 | In ChatGPT, "cheap room in a shared apartment" returned a $4,796 apartment, then an offer to find shared rooms | Add `cheapest_first`, and tell ChatGPT that rooms are never shown |
+| ChatGPT then used `cheapest_first` for "under $3,000", hiding better homes within the budget | Say in the option itself that a budget is not a request for the cheapest |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 

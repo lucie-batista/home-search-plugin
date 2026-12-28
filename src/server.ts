@@ -50,7 +50,7 @@ const inputSchema = z.object({
   must_haves: criteriaSchema.optional().describe("Requirements. Homes known to fail one are left out"),
   nice_to_haves: criteriaSchema.optional().describe("Preferences. These only affect the order"),
   cheapest_first: z.boolean().optional()
-    .describe("Set when the user wants something cheap or the lowest price. If they gave no figure, do not invent a max_price"),
+    .describe("Only when the user asks for cheap, cheapest or the lowest price. A budget such as \"under $3,000\" is not that: use max_price alone, so they see the best fit and not the cheapest homes. If they gave no figure, do not invent a max_price"),
 });
 
 const criterionSchema = z.object({
