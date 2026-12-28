@@ -18,7 +18,8 @@ export const mapStyles = `
   .pin:hover, .pin:focus-visible, .pin.active { background: light-dark(#1558b0, #8ec1ff); z-index: 1; }
   .number { display: inline-block; margin-right: 8px; }
   .credit { font-size: .75rem; }
-  .chosen { border-color: var(--text); }
+  /* Thickens the card's own border, so it follows the corners and nothing moves. */
+  .chosen { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 `;
 
 /** Part of the page's script. Needs add() from page.ts. */
