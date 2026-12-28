@@ -14,7 +14,8 @@ Listing sites filter on price and bedrooms. People choose homes on things those 
 
 | You ask about | How it is checked |
 |---|---|
-| Price, bedrooms, bathrooms, size, type, year built, HOA fee, days listed | Listing facts |
+| Price, bedrooms, bathrooms, size, type, days listed | Listing facts |
+| Year built, HOA fee | Listing facts, mostly for sales |
 | Neighborhood | Listing facts, for rentals |
 | Dogs and cats, including size and breed limits | The listing's own words |
 | Anything else a listing might mention: balcony, elevator, parking | Phrases ChatGPT chooses, searched for in the listing and quoted |
@@ -27,7 +28,7 @@ It does not check transit times, schools or crime, and says so. It is built not 
 
 ## Three tools
 
-- **`search_homes`** shows up to five homes as cards, one per building, best first, each with its main trade-off. A map above them has a numbered pin for each. If nothing fits, it says which requirement to relax and what that gains.
+- **`search_homes`** shows up to five homes as cards, one per building, best first, each with its main trade-off. A map above them has a numbered pin for each. If nothing fits, it says which requirement to relax and what that gains. It can put the cheapest first, but only when asked to.
 - **`check_listing`** checks a listing you paste from any site against the same requirements, quoting its text. A size, year or HOA fee is shown only if that number really is in the text. So is a price, unless the text gives none, and then the card says to confirm it.
 - **`compare_homes`** puts two to four homes from either tool side by side. It can answer a new question about them, such as a different commute, without another search.
 
@@ -87,10 +88,11 @@ HousingFeed's free usage covers about 55 new rental searches a month, then pause
 [evals/requests.json](evals/requests.json) holds 22 realistic requests, the arguments we expect, and what a good reply does. They include an impossible budget, an accessibility need, a request for a religious neighborhood, a pasted listing, and three that should not call a tool at all.
 
 - `npm run evals` sends the 19 that call a tool through the whole server, on listings saved earlier and with live map services. It checks that no shown home fails a must-have, that every quote really is in the listing, and that no search is a dead end. The saved listings are licensed data, so they are not in this repository, and the command skips without them.
-- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That has only been started.** The first request showed the cards and map correctly on a phone, but the reply repeated them. Tighter instructions removed its extra map and photos but not its list, so each result now leads with what a good reply says. The comparison, a pasted listing, drive and bike times, flood risk, homes for sale, cheapest first, an impossible budget, and requests it should turn down have now been tried there too, and fixed where needed.
+- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That is partly done: eight of the 22, plus a comparison and a search for the cheapest homes.** The first request showed the cards and map correctly on a phone, but the reply repeated them. Tighter instructions removed its extra map and photos but not its list, so each result now leads with what a good reply says. The eight cover renting, buying, bike times, flood risk, a pasted listing, an impossible budget, a vague request and two it should turn down. What they showed was fixed.
 
 ## Known limits
 
+- It searches one city or New York borough at a time, not a region or a zip code. Most testing used New York and Austin. Chicago, Seattle and Bozeman also worked for rentals.
 - RentCast has no photos, descriptions or listing links, so homes for sale show only facts and their place on the map. Pasting the listing's description into `check_listing` fills the gap.
 - The server asks HousingFeed for at most 30 rentals per search, or 50 when sorting by price. Counts show "+" when there may be more.
 - A slow search stops early and shows what it could not check as unknown.
