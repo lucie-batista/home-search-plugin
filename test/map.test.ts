@@ -37,5 +37,12 @@ test("one home is centered, and homes at one address do not hide each other", ()
   const [only] = fitMap([home], 600, 260).pins;
   expect(only!.x).toBeCloseTo(300, 0);
   const [a, b] = fitMap([home, home], 600, 260).pins;
-  expect(Math.abs(a!.x - b!.x)).toBeGreaterThanOrEqual(28);
+  expect(Math.hypot(a!.x - b!.x, a!.y - b!.y)).toBeGreaterThanOrEqual(28);
+});
+
+test("a pin stays beside its home when neighbors crowd it", () => {
+  const block = { lat: 30.17, lng: -97.75 };
+  const { pins } = fitMap([block, block, block, { lat: 30.38, lng: -97.70 }, block], 600, 260);
+  for (const i of [1, 2, 4]) expect(Math.hypot(pins[i]!.x - pins[0]!.x, pins[i]!.y - pins[0]!.y)).toBeLessThan(40);
+  for (const [i, a] of pins.entries()) for (const b of pins.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(28);
 });

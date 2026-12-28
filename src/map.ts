@@ -40,10 +40,16 @@ export const mapScript = `
     const zoom = Math.round(exact), scale = 2 ** exact, tile = TILE * 2 ** (exact - zoom);
     const left = Math.round(((minX + maxX) * scale - width) / 2), top = Math.round(((minY + maxY) * scale - height) / 2);
     const pins = [];
+    const free = (x, y) => x >= PIN / 2 && x <= width - PIN / 2 && y >= PIN / 2 && y <= height - PIN / 2
+      && pins.every((q) => Math.hypot(q.x - x, q.y - y) >= PIN);
     for (const p of unit) {
-      const pin = { x: p.x * scale - left, y: p.y * scale - top };
-      // Homes on the same block would hide each other.
-      while (pins.some((q) => Math.hypot(q.x - pin.x, q.y - pin.y) < PIN)) pin.x += PIN / 2;
+      const home = { x: p.x * scale - left, y: p.y * scale - top };
+      let pin = home;
+      // Homes on the same block would hide each other, so take the nearest free spot.
+      for (let i = 0; !free(pin.x, pin.y) && i < 400; i++) {
+        const away = 4 * (1 + Math.floor(i / 16)), angle = i % 16 * Math.PI / 8;
+        pin = { x: home.x + away * Math.cos(angle), y: home.y + away * Math.sin(angle) };
+      }
       pins.push(pin);
     }
     return { zoom, tile, left, top, pins };
