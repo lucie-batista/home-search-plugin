@@ -90,8 +90,8 @@ function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stal
   const open = unknown.length ? `Not confirmed: ${list(unknown.map((r) => r.label))}.` : "";
   if (stale) return `Listed ${days} days ago, so confirm it is still available. ${open}`.trim();
   if (open) return `${open} Check before you visit.`;
-  const limits = [...must, ...nice].filter((r) => r.limit).map((r) => r.limit);
-  if (limits.length) return `Fits, with a condition: ${limits.join("; ").toLowerCase()}.`;
+  const limits = [...must, ...nice].filter((r) => r.limit).map((r) => r.limit!.charAt(0).toLowerCase() + r.limit!.slice(1));
+  if (limits.length) return `Fits, with a condition: ${limits.join("; ")}.`;
   if (missed.length) return `Meets every must-have, but not ${list(missed.map((r) => r.label))}.`;
   if (unsure.length) return `Meets every must-have. The listing does not say about ${list(unsure.map((r) => r.label))}.`;
   return must.length + nice.length ? "Passes every check." : "Fits your location.";

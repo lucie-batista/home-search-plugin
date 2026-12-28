@@ -45,5 +45,6 @@ test("a search leaves out homes across town and puts the nearest first", async (
     [provider], NOW, [neighborhoodCheck({ getJson: async () => point })],
   );
   expect(outcome.matches.map((m) => m.home.id)[0]).toBe("in");
+  expect(outcome.matches[0]?.tradeoff).toContain("the center of Russian Hill");
   expect(outcome.matches.map((m) => m.home.id)).not.toContain("far");
 });
