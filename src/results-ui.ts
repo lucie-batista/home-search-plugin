@@ -1,3 +1,4 @@
+import { mapScript, mapStyles } from "./map";
 import { page } from "./page";
 
 /** The search results: one card per home. */
@@ -5,7 +6,7 @@ export const resultsHtml = page({
   title: "Homes",
   loading: "Checking homes against your criteria…",
   failure: "The search could not be completed. Try again in a moment.",
-  styles: `
+  styles: `${mapStyles}
   article { padding: 14px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 168px 1fr; gap: 4px 16px; }
   .price { font-weight: 600; font-size: 1.1rem; margin: 0; }
   ul { list-style: none; margin: 4px 0 0; padding: 0; }
@@ -13,7 +14,7 @@ export const resultsHtml = page({
   .quote { grid-column: 1 / -1; font-size: .85rem; color: var(--muted); overflow-wrap: anywhere; }
   @media (max-width: 460px) { article { grid-template-columns: 1fr; } .photo { width: 100%; height: 180px; } }
 `,
-  script: `
+  script: `${mapScript}
   function listedText(home) {
     if (home.daysListed === null) return "Listing date unknown";
     if (home.daysListed === 0) return "Listed today";
@@ -52,13 +53,14 @@ export const resultsHtml = page({
     refresh();
   }
 
-  function renderHome(home, mode) {
+  function renderHome(home, mode, number) {
     const card = add(root, "article");
     addPhoto(card, home);
     const body = add(card, "div");
     const price = home.price === null ? "Price unclear" : usd(home.price) + (home.priceMax ? " to " + usd(home.priceMax) : "") + (mode === "rent" ? "/mo" : "");
     add(body, "p", price, "price");
-    add(body, "h2", home.address);
+    const heading = add(body, "h2", home.address);
+    if (number) heading.prepend(Object.assign(document.createElement("span"), { className: "number", textContent: number }));
     const facts = [
       home.beds === null ? null : home.beds === 0 ? "Studio" : home.beds + " bed",
       home.baths === null ? null : home.baths + " bath",
@@ -91,6 +93,7 @@ export const resultsHtml = page({
     const n = home.moreInBuilding;
     if (n) add(body, "p", n + " more matching " + (n === 1 ? "unit" : "units") + " in this building", "small muted");
     add(body, "p", (home.source === "Text you pasted" ? "Checked from the text you pasted" : listedText(home) + " · From " + home.source), home.stale ? "small unknown" : "small muted");
+    return card;
   }
 
   function render(data) {
@@ -108,7 +111,10 @@ export const resultsHtml = page({
       const more = data.totalMatches > data.homes.length ? "Top " + data.homes.length + " of " + data.totalMatches + (data.complete ? "" : "+") + " matches " : "Homes ";
       add(root, "h1", more + verb + " in " + data.location);
     }
-    for (const home of data.homes) renderHome(home, data.mode);
+    // Numbers match the pins, so they are only needed if there is a map.
+    const numbered = data.homes.length > 1 && data.homes.some((h) => h.lat !== null && h.lng !== null);
+    const cards = data.homes.map((home, i) => renderHome(home, data.mode, numbered ? String(i + 1) : ""));
+    if (cards.length) addMap(cards[0], data.homes, cards);
     if (data.suggestions.length) {
       add(root, "h2", "To see more homes");
       const list = add(root, "ul");

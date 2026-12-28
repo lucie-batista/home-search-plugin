@@ -5,13 +5,14 @@ import { compareHomes, MAX_COMPARED } from "./compare";
 import { compareHtml } from "./compare-ui";
 import { type Criteria, criteriaSchema } from "./criteria";
 import { removeProtected } from "./fair-housing";
+import { MAP_ORIGIN } from "./map";
 import { resultsHtml } from "./results-ui";
 import { pastedHome, pastedSchema } from "./pasted";
 import { checkHome, type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v7.html";
+export const RESULTS_URI = "ui://homes/results-v8.html";
 export const COMPARE_URI = "ui://homes/compare-v2.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -75,6 +76,8 @@ const outputSchema = z.object({
       id: z.string(),
       address: z.string(),
       neighborhood: z.string().nullable(),
+      lat: z.number().nullable(),
+      lng: z.number().nullable(),
       price: z.number().nullable(),
       priceMax: z.number().nullable(),
       priceCaveat: z.string().nullable(),
@@ -158,6 +161,8 @@ async function present({ home, ...match }: Match, { mustHaves, niceToHaves }: Pi
     id: await deps.saveHome({ home, mustHaves, niceToHaves }),
     address: home.address,
     neighborhood: home.neighborhood,
+    lat: home.lat,
+    lng: home.lng,
     price: home.price,
     priceMax: home.priceMax,
     priceCaveat: home.priceCaveat,
@@ -188,7 +193,7 @@ function guidance(output: SearchOutput): string {
     ].join(" ");
   }
   return [
-    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.complete ? "" : " or more"} matching homes as cards with photos, facts, links and maps.`,
+    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.complete ? "" : " or more"} matching homes as cards with photos, facts and links, under a map of them.`,
     "Reply with two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
     "Do not add headings, lists, tables, links, images or maps, and do not look these homes up on the web: results for other units in the same building would mislead the user.",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
@@ -207,18 +212,18 @@ const failed = (text: string) => ({ isError: true, content: [{ type: "text" as c
 export function createServer(deps: Deps): McpServer {
   const server = new McpServer({ name: "home-search", version: "0.2.0" });
 
-  const addPage = (name: string, title: string, uri: string, text: string) =>
+  const addPage = (name: string, title: string, uri: string, text: string, images: string[] = []) =>
     server.registerResource(name, uri, { title, mimeType: UI_MIME_TYPE }, async () => ({
       contents: [
         {
           uri,
           mimeType: UI_MIME_TYPE,
           text,
-          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [deps.origin] } } },
+          _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [deps.origin, ...images] } } },
         },
       ],
     }));
-  addPage("search-results", "Home search results", RESULTS_URI, resultsHtml);
+  addPage("search-results", "Home search results", RESULTS_URI, resultsHtml, [MAP_ORIGIN]);
   addPage("comparison", "Home comparison", COMPARE_URI, compareHtml);
 
   server.registerTool(

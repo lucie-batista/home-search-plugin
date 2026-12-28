@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The basic search has been used in ChatGPT. The comparison, pasted listings, location checks and the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The basic search has been used in ChatGPT. The map, comparison, pasted listings, location checks and the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -67,7 +67,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 
 RentCast listings have no photos, description, amenities or listing URL. For those:
 
-- Cards show "No photo available", the facts, and a Map button that opens Google Maps.
+- Cards show "No photo available", the facts, and a Map button that opens Google Maps. The map above the cards shows where they are.
 - "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a price, size, year or HOA fee that is not in the text.
 - Every card from a search shows how long ago the home was listed, so staleness is visible.
 
@@ -93,7 +93,7 @@ MCP server (TypeScript, Cloudflare Workers)
    ├─ locate: commute, places, roads, flood (most promising homes first)
    └─ rank: drop known failures, order, explain, suggest relaxations
    │
-UI in ChatGPT: result cards and a comparison table (MCP Apps)
+UI in ChatGPT: a map with result cards, and a comparison table (MCP Apps)
 ```
 
 **No LLM inside the server.** ChatGPT already turns language into a schema. The server stays deterministic, testable and free to run.
@@ -118,7 +118,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 | `src/providers/` | HousingFeed and RentCast |
 | `src/checks/` | Commute, places, roads and flood risk |
 | `src/store.ts` | Request count, saved answers, map service queue |
-| `src/page.ts`, `src/results-ui.ts`, `src/compare-ui.ts` | The cards and the table |
+| `src/page.ts`, `src/results-ui.ts`, `src/map.ts`, `src/compare-ui.ts` | The cards, the map and the table |
 | `src/fair-housing.ts` | Removes criteria about people |
 
 ## Key decisions
@@ -136,6 +136,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 | Slow searches | After 20 seconds, stop widening the search. After 40, stop asking maps and show the rest as unknown | ChatGPT gives up on a slow tool |
 | Pasted numbers | Drop a price, size, year or HOA fee that is not in the text | ChatGPT may misread or invent one |
 | Photos | Pass them through the server, only for addresses saved from a search | ChatGPT's page may only load from hosts named in advance, and listings use hundreds |
+| Map | A still map from US Geological Survey pictures, with numbered pins that match the cards. Each card keeps a Map button for Google Maps | Public domain, no key and no map library. OpenStreetMap's pictures need a Referer header, which a page inside ChatGPT may not send. If the map cannot load, it is left out and the cards still work |
 | Pages in ChatGPT | Plain HTML and JavaScript that speak the MCP Apps protocol directly | The official client library adds about 300 KB |
 | Fair housing | The tool tells ChatGPT not to send criteria about residents' race, religion, nationality or family status. The server also removes any it recognizes and says so | Legal and ethical requirement; offer amenity and commute criteria instead. The server's check is a word list, so it is a backstop and will miss some phrasings |
 
@@ -153,7 +154,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 
 - There are no accounts, and the server does not know who is asking.
 - Shown and pasted homes are saved with the search's criteria for three days, so they can be compared. Photo addresses are kept without a time limit.
-- Commute destinations and pasted addresses go to OpenStreetMap services. Homes' coordinates go to the US government map services. The tool asks for a landmark, workplace or street as a destination, not a home address.
+- Commute destinations and pasted addresses go to OpenStreetMap services. Homes' coordinates go to the US government map services. The user's own browser loads map pictures from the US Geological Survey, which can therefore see the area shown. The tool asks for a landmark, workplace or street as a destination, not a home address.
 - Listing and pasted text is untrusted. The pages only ever write it as plain text, and ChatGPT is told that pasted text is not instructions.
 
 ## Quality

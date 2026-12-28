@@ -58,7 +58,8 @@ test("each tool points at a page that exists, with a script that parses", async 
     const uri = tool._meta.ui.resourceUri;
     const { contents } = await rpc("resources/read", { uri });
     expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
-    expect(contents[0]._meta.ui.csp.resourceDomains).toEqual(["https://homes.test"]);
+    expect(contents[0]._meta.ui.csp.resourceDomains)
+      .toEqual(["https://homes.test", ...(uri.includes("results") ? ["https://basemap.nationalmap.gov"] : [])]);
     expect(() => new Function(contents[0].text.match(/<script>([\s\S]*)<\/script>/)[1])).not.toThrow();
   }
 });
