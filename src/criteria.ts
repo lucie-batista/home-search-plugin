@@ -158,7 +158,7 @@ export function evaluate(
   const fromFact = (key: string, label: string) => {
     const fact = facts[key];
     results.push({
-      key, label, evidence: null, limit: null,
+      key, label, evidence: null, limit: fact?.limit ?? null,
       status: fact?.status ?? "unknown",
       value: fact?.display ?? null,
       display: fact?.display ?? null,

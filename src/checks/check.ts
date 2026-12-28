@@ -7,6 +7,8 @@ export interface Fact {
   /** What the card shows, such as "About 10–15 min". */
   display: string | null;
   note: string | null;
+  /** A condition on a pass, which ranks it below one without. */
+  limit?: string | null;
   source: string | null;
   checkedAt: string;
 }

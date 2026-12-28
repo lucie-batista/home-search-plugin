@@ -20,7 +20,7 @@ const zonesSchema = z.object({
 type Zone = z.infer<typeof zonesSchema>["features"][number]["attributes"];
 
 /** FEMA calls an area high risk when it has at least a 1% chance of flooding each year. */
-export function readZones(zones: Zone[]): Pick<Fact, "status" | "display" | "note"> {
+export function readZones(zones: Zone[]): Pick<Fact, "status" | "display" | "note" | "limit"> {
   const high = zones.find((z) => z.SFHA_TF === "T");
   if (high) {
     return { status: "fail", display: "High risk", note: `FEMA zone ${high.FLD_ZONE}: at least a 1% chance of flooding each year.` };
@@ -31,14 +31,17 @@ export function readZones(zones: Zone[]): Pick<Fact, "status" | "display" | "not
     return { status: "unknown", display: null, note: "FEMA has not rated flood risk here." };
   }
   if (mapped.some((z) => /0\.2 PCT|LEVEE|1 PCT/i.test(z.ZONE_SUBTY ?? ""))) {
-    return { status: "pass", display: "Moderate risk", note: "Outside FEMA's high-risk zone, but some flooding is possible." };
+    return {
+      status: "pass", display: "Moderate risk", limit: "Moderate flood risk",
+      note: "Outside FEMA's high-risk zone, but some flooding is possible.",
+    };
   }
   return { status: "pass", display: "Low risk", note: null };
 }
 
 /** Looks up each home's point on FEMA's flood map. */
 export function floodCheck(client: OpenDataClient): LocationCheck {
-  async function one(home: Home): Promise<Pick<Fact, "status" | "display" | "note">> {
+  async function one(home: Home): Promise<Pick<Fact, "status" | "display" | "note" | "limit">> {
     if (home.lat === null || home.lng === null) {
       return { status: "unknown", display: null, note: "This listing has no map location." };
     }

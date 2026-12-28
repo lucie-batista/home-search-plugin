@@ -128,7 +128,9 @@ export async function locate(homes: Home[], wanted: Wanted, checks: LocationChec
   return facts;
 }
 
-/** Fewest doubts first, then price if asked for, then nice-to-haves, then newest. */
+const conditions = (m: Match) => m.mustHaves.filter((r) => r.limit).length;
+
+/** Fewest doubts first, then price if asked for, then fewest conditions, then nice-to-haves, then newest. */
 export function rank(homes: Home[], request: SearchRequest, now: Date, facts: Facts = new Map()): Match[] {
   return homes
     .map((home) => assess(home, request, now, facts))
@@ -137,6 +139,7 @@ export function rank(homes: Home[], request: SearchRequest, now: Date, facts: Fa
       (a, b) =>
         doubts(a) - doubts(b) ||
         (request.cheapestFirst ? (a.home.price ?? Infinity) - (b.home.price ?? Infinity) || 0 : 0) ||
+        conditions(a) - conditions(b) ||
         count(b.niceToHaves, "pass") - count(a.niceToHaves, "pass") ||
         count(a.niceToHaves, "fail") - count(b.niceToHaves, "fail") ||
         (a.daysListed ?? Infinity) - (b.daysListed ?? Infinity) ||

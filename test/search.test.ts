@@ -76,6 +76,16 @@ test("a home whose one room is over budget is over budget", () => {
   expect(suggestRelaxations([perRoom], budget(1000), NOW)).toEqual([]);
 });
 
+test("moderate flood risk ranks below low risk, and the card says so", () => {
+  const fact = (display: string, limit: string | null) =>
+    ({ avoid_flood_zone: { status: "pass" as const, display, limit, note: null, source: "FEMA flood map", checkedAt: NOW.toISOString() } });
+  const facts: Facts = new Map([["a", fact("Moderate risk", "Moderate flood risk")], ["b", fact("Low risk", null)]]);
+  const ranked = rank([home({ id: "a" }), home({ id: "b" })], request({ mustHaves: { avoid_flood_zone: true } }), NOW, facts);
+  expect(ranked.map((m) => [m.home.id, m.tradeoff])).toEqual([
+    ["b", "Meets everything you asked for."], ["a", "Fits, with a condition: moderate flood risk."],
+  ]);
+});
+
 test("a price the listing contradicts ranks below one unanswered question", () => {
   const doubtful = home({ id: "a", price: null, priceCaveat: "May be a fee", features: ["Pets: dogs"] });
   const matches = rank([doubtful, home({ id: "b" })], request({ mustHaves: { max_price: 2000, pets: ["dogs"] } }), NOW);
