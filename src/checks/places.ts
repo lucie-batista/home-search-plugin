@@ -31,8 +31,11 @@ const PLACES: Record<Nearby["place"], Layer & { source: string }> = {
   },
   park: {
     url: "https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/Manager_Name_PADUS/FeatureServer/0",
-    // Without the size and name limits, street medians and plazas count as parks.
-    where: "Pub_Access='OA' AND FeatClass='Fee' AND Des_Tp IN ('LP','LREC','SP','SREC','NP','NRA') AND GIS_Acres>=2 AND Unit_Nm NOT LIKE '%Malls'",
+    // Without the size and name limits, plazas and the planted strips along roads
+    // count as parks: New York's list includes the Belt and Eastern Parkways.
+    where: "Pub_Access='OA' AND FeatClass='Fee' AND Des_Tp IN ('LP','LREC','SP','SREC','NP','NRA') AND GIS_Acres>=2"
+      + " AND Unit_Nm NOT LIKE '%Malls' AND Unit_Nm NOT LIKE '% Median' AND Unit_Nm NOT LIKE '% Expressway' AND Unit_Nm NOT LIKE '% Boulevard'"
+      + " AND Unit_Nm NOT LIKE '% Parkway Extension' AND (Unit_Nm NOT LIKE '% Parkway' OR Unit_Nm LIKE '% Park and Parkway')",
     fields: ["Unit_Nm"],
     source: "USGS parks map",
   },

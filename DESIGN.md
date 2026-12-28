@@ -185,6 +185,7 @@ What this testing found, all fixed:
 | ChatGPT was told subway times cannot be checked, so it left out "30 minutes by subway". Cards then said "Meets everything you asked for" | Ask ChatGPT to send the trip anyway, so cards show it as not confirmed. Say "Passes every check", which is all the server can know |
 | "For sale in Russian Hill" showed homes all over San Francisco, because sale listings never name a neighborhood | Place each home on the map: inside the outline, or by distance from the center when there is none |
 | ChatGPT said "24 rentals matching" an elevator need, when most listings did not mention one | Tell it how many are confirmed and how many are only possible |
+| The nearest "park" to one home was Eastern Parkway, a main road. The parks map lists the planted strips along it, and the Belt Parkway too | Leave out places named for a road |
 | Homes for sale each had a gray "No photo available" box | Leave the photo out and let the text fill the card |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |

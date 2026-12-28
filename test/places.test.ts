@@ -125,3 +125,14 @@ test("asks for subways apart from other trains, and names a commuter rail statio
   expect(asked).toEqual(["stop_type IN ('0','1')", "stop_type IN ('0','1','2')"]);
   expect(facts.get("a")?.["near:train:0.5"]?.note).toBe("To Long Island City (commuter or regional rail), in a straight line");
 });
+
+test("does not ask for roads that the parks map lists as parks", async () => {
+  let where = "";
+  const getJson = async (_service: string, url: string) => {
+    where = new URL(url).searchParams.get("where")!;
+    return { features: [] };
+  };
+  await placesCheck({ getJson }).run([near], { nearby: [{ place: "park", max_miles: 0.5 }] }, NOW);
+  expect(where).toContain("Unit_Nm NOT LIKE '% Parkway' OR Unit_Nm LIKE '% Park and Parkway'");
+  expect(where).toContain("NOT LIKE '% Expressway'");
+});
