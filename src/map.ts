@@ -15,7 +15,7 @@ export const mapStyles = `
   .pin:hover, .pin:focus-visible { background: #1558b0; z-index: 1; }
   .number { display: inline-block; margin-right: 8px; box-shadow: 0 0 0 1px light-dark(transparent, #aaa); }
   .credit { margin-bottom: 12px; }
-  .chosen { outline: 2px solid currentColor; outline-offset: 6px; border-radius: 4px; }
+  .chosen { outline: 2px solid var(--muted); outline-offset: 4px; border-radius: 4px; }
 `;
 
 /** Part of the page's script. Needs add() from page.ts. */
