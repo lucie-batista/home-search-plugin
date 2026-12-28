@@ -90,7 +90,7 @@ ${styles}
   }
 
   function addCredits(sources) {
-    const maps = new Set(sources.filter((s) => s && s !== "HousingFeed" && s !== "RentCast"));
+    const maps = new Set(sources.filter((s) => s && s !== "HousingFeed" && s !== "RentCast" && s !== "Text you pasted"));
     if (maps.size) add(root, "p", "Location checks use: " + [...maps].join(", ") + ".", "small muted");
     if (maps.has("OpenStreetMap")) {
       const credit = add(root, "p", "Map data © OpenStreetMap contributors. ", "small muted");

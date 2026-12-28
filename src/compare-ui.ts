@@ -60,12 +60,12 @@ export const compareHtml = page({
     for (const home of data.homes) {
       const actions = add(add(foot, "td"), "div", "", "actions");
       if (home.listingUrl) openButton(actions, "View listing", home.listingUrl, "View listing for " + home.address);
-      openButton(actions, "Map", home.mapUrl, "Open a map of " + home.address);
+      if (home.mapUrl) openButton(actions, "Map", home.mapUrl, "Open a map of " + home.address);
     }
     if (data.allMeet.length) add(root, "p", "✓ All of them: " + data.allMeet.join(" · "), "pass small");
     if (data.noneSay.length) add(root, "p", "No listing says: " + data.noneSay.join(" · "), "unknown small");
     for (const note of data.notes) add(root, "p", note, "small muted");
-    add(root, "p", "Listings from " + [...new Set(data.homes.map((h) => h.source))].join(" and ") + ".", "small muted");
+    add(root, "p", "Listings from: " + [...new Set(data.homes.map((h) => h.source))].join(", ") + ".", "small muted");
     addCredits(data.sources);
   }
 `,

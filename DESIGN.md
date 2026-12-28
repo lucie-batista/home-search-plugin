@@ -64,7 +64,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 RentCast listings have no photos, description, amenities or listing URL. For those:
 
 - Cards lead with a map and verified facts, not photos.
-- Not built: "Check this listing", where the user pastes a description and the card labels its facts "from text you provided".
+- "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a price, size, year or HOA fee that is not in the text. It matters most for buying, because RentCast has no descriptions.
 - Each card shows the listing date, so staleness is visible.
 - Transit travel time has no free source, so it is reported as unknown and we offer distance to a stop instead.
 
@@ -95,6 +95,7 @@ UI in ChatGPT: cards, map, comparison
 ### Tools
 
 - `search_homes(location, mode, must_haves, nice_to_haves)`
+- `check_listing(mode, text, address?, price?, …, must_haves?, nice_to_haves?)`: checks one pasted listing with the same rules as a search and spends no listing requests. It returns an id that `compare_homes` accepts. Unlike a search, it shows a home that fails, because the user asked about that home.
 - `compare_homes(home_ids, must_haves?, nice_to_haves?)`: checks the chosen homes against one set of criteria, so every column answers the same questions. It reuses homes saved when they were shown, so it spends no listing requests, and it can add a new question such as a commute
 
 Every criterion result has the shape `{status: pass | fail | unknown, value, source, checkedAt}`.
@@ -124,8 +125,9 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 ## Quality
 
 - Unit tests for filtering, dedupe, ranking and relaxation.
-- 20 realistic requests in `evals/`. The server's half runs on saved listings with `npm run evals`. ChatGPT's half, the arguments it sends and its reply, is checked by hand and is still to do.
+- 22 realistic requests in `evals/`. The server's half runs on saved listings with `npm run evals`. ChatGPT's half, the arguments it sends and its reply, is checked by hand and is still to do.
 - Running them found two faults: a later search changed what an earlier comparison meant, and an impossible budget got no suggestion.
+- A later run found FEMA's map blank for all of Travis County. The flood check said unknown, but the roads check would have called every home quiet in the same situation. It now looks further out before saying so, and blank answers are not saved.
 - Failure cases: provider down, quota spent, ambiguous city, zero results.
 
 ## Milestones

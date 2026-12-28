@@ -32,7 +32,7 @@ export type Mode = "rent" | "buy";
 export interface Home {
   id: string;
   mode: Mode;
-  source: "HousingFeed" | "RentCast";
+  source: "HousingFeed" | "RentCast" | "Text you pasted";
   address: string;
   city: string;
   state: string;

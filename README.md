@@ -24,10 +24,11 @@ Listing sites filter on price and bedrooms. People choose homes on things those 
 
 It does not check transit times, schools or crime, and says so. It does not search on who lives in an area, under fair housing rules. It shows whole homes only, never rooms in shared homes.
 
-## Two tools
+## Three tools
 
 - **`search_homes`** shows up to five homes as cards, best first, each with its main trade-off. If nothing fits, it says which requirement to relax and what that gains.
-- **`compare_homes`** puts two to four of those homes side by side. It can answer a new question about them, such as a different commute, without another search.
+- **`check_listing`** checks a listing you paste from any site against the same requirements, quoting its text. A price, size, year or HOA fee is shown only if that number really is in the text.
+- **`compare_homes`** puts two to four homes from either tool side by side. It can answer a new question about them, such as a different commute, without another search.
 
 ## How it works
 
@@ -82,15 +83,18 @@ RentCast gives 50 free requests a month and then charges a card, with no stop of
 
 ## Testing real requests
 
-[evals/requests.json](evals/requests.json) holds 20 realistic requests, the arguments we expect, and what a good reply does. They include an impossible budget, an accessibility need, a request for a religious neighborhood, and two that should not trigger a search at all.
+[evals/requests.json](evals/requests.json) holds 22 realistic requests, the arguments we expect, and what a good reply does. They include an impossible budget, an accessibility need, a request for a religious neighborhood, a pasted listing, and three that should not call a tool at all.
 
 - `npm run evals` runs them through the whole server on listings saved earlier, with live map services. It checks that no shown home fails a must-have, that every quote really is in the listing, and that no search is a dead end. The saved listings are licensed data, so they are not in this repository, and the command skips without them.
-- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 20 requests by hand. **That has not been done yet.**
+- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That has not been done yet.**
 
 ## Known limits
 
-- RentCast has no photos, descriptions or listing links, so homes for sale show facts and a map.
+- RentCast has no photos, descriptions or listing links, so homes for sale show facts and a map. Pasting the listing's description into `check_listing` fills the gap.
 - HousingFeed returns at most 30 rentals per search. Counts show "+" when there may be more.
+- Government maps sometimes go blank for a whole county. Those checks then say unknown.
+- For a pasted listing, ChatGPT reads the bedrooms and bathrooms, and the server does not double-check them.
+- Shown and pasted homes are kept for three days so they can be compared. Commute destinations and pasted addresses are sent to OpenStreetMap services.
 - Listings can be out of date. Old ones are flagged and ranked lower.
 - A shared room with no description and no room label could still appear.
 - The listing data is licensed for prototypes, so the server sits behind a private address. A launch would need a display licence and sign-in.

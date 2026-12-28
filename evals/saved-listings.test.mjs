@@ -98,11 +98,12 @@ describe.skipIf(!saved)("requests on saved listings", () => {
     if (r.note) expect(out.notes.join(" ")).toContain(r.note);
     for (const home of out.homes) {
       const checks = [...home.mustHaves, ...home.niceToHaves];
-      expect(home.mustHaves.filter((c) => c.status === "fail"), home.address).toEqual([]);
+      // A pasted listing is shown even when it does not fit.
+      if (r.tool === "search_homes") expect(home.mustHaves.filter((c) => c.status === "fail"), home.address).toEqual([]);
       if (r.unknown) expect(checks.find((c) => c.key.startsWith(r.unknown))?.status).toBe("unknown");
       if (home.mustHaves.some((c) => c.status === "unknown")) expect(home.tradeoff).toMatch(/not confirmed|confirm/i);
       for (const { evidence } of checks) {
-        if (evidence) expect(texts.get(home.address)).toContain(evidence.replace(/^…|…$/g, ""));
+        if (evidence) expect(r.args.text ?? texts.get(home.address)).toContain(evidence.replace(/^…|…$/g, ""));
       }
     }
   }, 60_000);

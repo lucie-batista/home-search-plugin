@@ -2,14 +2,13 @@ import { z } from "zod";
 import type { Commute, Criteria } from "../criteria";
 import type { Home } from "../types";
 import { type Fact, type Facts, type LocationCheck, merge, sameForAll } from "./check";
+import { findPlace } from "./find-place";
 import { inRing, type Point } from "./geometry";
 import type { OpenDataClient } from "./http";
 
 export const commuteKey = (c: Commute) => `commute:${c.by}:${c.max_minutes}:${c.to.toLowerCase()}`;
 
 const COSTING = { drive: "auto", bike: "bicycle", walk: "pedestrian" } as const;
-
-const placesSchema = z.array(z.object({ lat: z.coerce.number(), lon: z.coerce.number(), display_name: z.string() }));
 
 const areaSchema = z.object({
   features: z.array(
@@ -54,10 +53,7 @@ export function commuteCheck(client: OpenDataClient): LocationCheck {
       return sameForAll(homes, key, "Transit times are not available yet, so check a trip planner.", now);
     }
     try {
-      const query = new URLSearchParams({ format: "jsonv2", limit: "1", countrycodes: "us", q: commute.to });
-      const [place] = placesSchema.parse(
-        await client.getJson("nominatim", `https://nominatim.openstreetmap.org/search?${query}`),
-      );
+      const place = await findPlace(client, commute.to);
       if (!place) return sameForAll(homes, key, `Could not find “${commute.to}” on the map.`, now);
 
       const minutes = bands(commute.max_minutes);

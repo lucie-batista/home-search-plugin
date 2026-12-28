@@ -53,7 +53,7 @@ const search = (args: object) => rpc("tools/call", { name: "search_homes", argum
 
 test("each tool points at a page that exists, with a script that parses", async () => {
   const { tools } = await rpc("tools/list");
-  expect(tools.map((t: { name: string }) => t.name)).toEqual(["search_homes", "compare_homes"]);
+  expect(tools.map((t: { name: string }) => t.name)).toEqual(["search_homes", "check_listing", "compare_homes"]);
   for (const tool of tools) {
     const uri = tool._meta.ui.resourceUri;
     const { contents } = await rpc("resources/read", { uri });
@@ -61,6 +61,40 @@ test("each tool points at a page that exists, with a script that parses", async 
     expect(contents[0]._meta.ui.csp.resourceDomains).toEqual(["https://homes.test"]);
     expect(() => new Function(contents[0].text.match(/<script>([\s\S]*)<\/script>/)[1])).not.toThrow();
   }
+});
+
+describe("checking a pasted listing", () => {
+  const check = (args: object) => rpc("tools/call", { name: "check_listing", arguments: args });
+  const text = "Sunny two bedroom for $2,400 monthly. Small dogs welcome. Laundry in building.";
+
+  test("answers from the text, with quotes, and asks no listing source", async () => {
+    const { structuredContent: out } = await check({
+      mode: "rent", text, price: 2400, beds: 2, must_haves: { max_price: 2000, pets: ["dogs"], features: [{ label: "Balcony", terms: ["balcony"] }] },
+    });
+    expect(out.title).toBe("The listing you pasted");
+    expect(out.homes[0]).toMatchObject({ price: 2400, mapUrl: null, tradeoff: 'Does not meet "Up to $2,000".' });
+    expect(out.homes[0].mustHaves).toMatchObject([
+      { status: "fail" }, { status: "pass", limit: "Small dogs only", evidence: "Small dogs welcome." }, { status: "unknown" },
+    ]);
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  test("does not show a price the text never mentions", async () => {
+    const { structuredContent: out } = await check({ mode: "rent", text, price: 1900, must_haves: { max_price: 2000 } });
+    expect(out.homes[0]).toMatchObject({ price: null, mustHaves: [{ status: "unknown" }] });
+    expect(out.notes.join(" ")).toContain("does not say so: price");
+  });
+
+  test("two pasted listings can be compared without mixing them up", async () => {
+    const wanted = { must_haves: { pets: ["dogs"] } };
+    const ids = [];
+    for (const t of [text, "Large two bedroom near the park for $2,100 monthly. No pets allowed."]) {
+      ids.push((await check({ mode: "rent", text: t, ...wanted })).structuredContent.homes[0].id);
+    }
+    const { structuredContent } = await rpc("tools/call", { name: "compare_homes", arguments: { home_ids: ids } });
+    expect(structuredContent.rows.find((r: { label: string }) => r.label === "Allows dogs").cells)
+      .toMatchObject([{ text: "Small dogs only" }, { text: "No" }]);
+  });
 });
 
 describe("comparing", () => {

@@ -86,11 +86,11 @@ export const resultsHtml = page({
     }
     const actions = add(body, "div", "", "actions");
     if (home.listingUrl) openButton(actions, "View listing", home.listingUrl, "View listing for " + home.address);
-    openButton(actions, "Map", home.mapUrl, "Open a map of " + home.address);
+    if (home.mapUrl) openButton(actions, "Map", home.mapUrl, "Open a map of " + home.address);
     addCompare(actions, home);
     const n = home.moreInBuilding;
     if (n) add(body, "p", n + " more matching " + (n === 1 ? "unit" : "units") + " in this building", "small muted");
-    add(body, "p", listedText(home) + " · From " + home.source, home.stale ? "small unknown" : "small muted");
+    add(body, "p", (home.source === "Text you pasted" ? "Checked from the text you pasted" : listedText(home) + " · From " + home.source), home.stale ? "small unknown" : "small muted");
   }
 
   function render(data) {
@@ -98,7 +98,9 @@ export const resultsHtml = page({
     picked = [];
     refreshers = [];
     const verb = data.mode === "rent" ? "to rent" : "for sale";
-    if (!data.searched) {
+    if (data.title) {
+      add(root, "h1", data.title);
+    } else if (!data.searched) {
       add(root, "h1", "This search could not run");
     } else if (!data.homes.length) {
       add(root, "h1", "No homes " + verb + " in " + data.location + " met every must-have");

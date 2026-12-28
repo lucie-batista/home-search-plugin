@@ -80,7 +80,10 @@ const count = (results: CriterionResult[], status: CriterionResult["status"]) =>
 
 const list = (labels: string[]) => labels.map((l) => `"${l}"`).join(", ");
 
+/** One sentence on the main thing to weigh up. */
 function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stale: boolean, days: number | null): string {
+  const failed = must.filter((r) => r.status === "fail");
+  if (failed.length) return `Does not meet ${list(failed.map((r) => r.label))}.`;
   const unknown = must.filter((r) => r.status === "unknown");
   const missed = nice.filter((r) => r.status === "fail");
   const unsure = nice.filter((r) => r.status === "unknown");
@@ -97,16 +100,35 @@ function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stal
 /** Doubts about a home: must-haves the listing leaves open, and whether it is still available. */
 const doubts = (m: Match) => count(m.mustHaves, "unknown") + Number(m.stale);
 
+type Wanted = Pick<SearchRequest, "mustHaves" | "niceToHaves">;
+
+/** Checks one home against everything asked for, whether or not it fits. */
+function assess(home: Home, wanted: Wanted, now: Date, facts: Facts): Match {
+  const mustHaves = evaluate(home, wanted.mustHaves, now, facts.get(home.id));
+  const niceToHaves = evaluate(home, wanted.niceToHaves, now, facts.get(home.id));
+  const days = daysListed(home, now);
+  const stale = days !== null && days > STALE_DAYS[home.mode];
+  return { home, mustHaves, niceToHaves, daysListed: days, stale, tradeoff: describeTradeoff(mustHaves, niceToHaves, stale, days), moreInBuilding: 0 };
+}
+
+/** Checks one home on its own, including its location. */
+export async function checkHome(home: Home, wanted: Wanted, checks: LocationCheck[], now: Date): Promise<Match> {
+  return assess(home, wanted, now, await locate([home], wanted, checks, now));
+}
+
+/** Runs every location check the criteria need on these homes. */
+export async function locate(homes: Home[], wanted: Wanted, checks: LocationCheck[], now: Date): Promise<Facts> {
+  const facts: Facts = new Map();
+  for (const criteria of [wanted.mustHaves, wanted.niceToHaves]) {
+    for (const check of checks.filter((c) => c.applies(criteria))) merge(facts, await check.run(homes, criteria, now));
+  }
+  return facts;
+}
+
 /** Fewest doubts first, then nice-to-haves, then newest. */
 export function rank(homes: Home[], request: SearchRequest, now: Date, facts: Facts = new Map()): Match[] {
   return homes
-    .map((home): Match => {
-      const mustHaves = evaluate(home, request.mustHaves, now, facts.get(home.id));
-      const niceToHaves = evaluate(home, request.niceToHaves, now, facts.get(home.id));
-      const days = daysListed(home, now);
-      const stale = days !== null && days > STALE_DAYS[home.mode];
-      return { home, mustHaves, niceToHaves, daysListed: days, stale, tradeoff: describeTradeoff(mustHaves, niceToHaves, stale, days), moreInBuilding: 0 };
-    })
+    .map((home) => assess(home, request, now, facts))
     .filter((m) => count(m.mustHaves, "fail") === 0)
     .sort(
       (a, b) =>

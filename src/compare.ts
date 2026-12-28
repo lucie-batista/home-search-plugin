@@ -1,5 +1,6 @@
-import { type Facts, type LocationCheck, merge } from "./checks/check";
+import type { LocationCheck } from "./checks/check";
 import { type Criteria, daysListed, evaluate } from "./criteria";
+import { locate } from "./search";
 import { type CriterionResult, type Home, STALE_DAYS } from "./types";
 
 export const MAX_COMPARED = 4;
@@ -92,10 +93,7 @@ function toCell(result: CriterionResult): Cell {
 export async function compareHomes(
   homes: Home[], mustHaves: Criteria, niceToHaves: Criteria, checks: LocationCheck[], now: Date,
 ): Promise<Comparison> {
-  const facts: Facts = new Map();
-  for (const criteria of [mustHaves, niceToHaves]) {
-    for (const check of checks.filter((c) => c.applies(criteria))) merge(facts, await check.run(homes, criteria, now));
-  }
+  const facts = await locate(homes, { mustHaves, niceToHaves }, checks, now);
   const criteria: Row[] = [];
   const allMeet: string[] = [];
   const noneSay: string[] = [];

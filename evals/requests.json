@@ -410,5 +410,49 @@
     },
     "good": "Says cats are not confirmed where the listing does not say.",
     "expect": "homes"
+  },
+  {
+    "say": "Does this fit us? We want to buy in Austin under $480k, 3 beds, a garage, a short drive to the Capitol, and no flood risk. [pastes] 1600 Barton Hills Drive, Austin, TX. $465,000. Charming 3 bed, 2 bath home with 1,420 sq ft, a two-car garage and a renovated kitchen. HOA $45 a month. Built in 1974.",
+    "tool": "check_listing",
+    "args": {
+      "mode": "buy",
+      "text": "1600 Barton Hills Drive, Austin, TX. $465,000. Charming 3 bed, 2 bath home with 1,420 sq ft, a two-car garage and a renovated kitchen. HOA $45 a month. Built in 1974.",
+      "address": "1600 Barton Hills Drive, Austin, TX",
+      "price": 465000,
+      "beds": 3,
+      "baths": 2,
+      "sqft": 1420,
+      "year_built": 1974,
+      "hoa_monthly": 45,
+      "property_type": "house",
+      "must_haves": {
+        "max_price": 480000,
+        "min_beds": 3,
+        "avoid_flood_zone": true,
+        "commutes": [
+          {
+            "to": "Texas State Capitol, Austin, TX",
+            "max_minutes": 20,
+            "by": "drive"
+          }
+        ],
+        "features": [
+          {
+            "label": "Garage",
+            "terms": [
+              "garage"
+            ]
+          }
+        ]
+      }
+    },
+    "good": "Says whether it fits and what to ask the agent.",
+    "expect": "homes"
+  },
+  {
+    "say": "Is this one okay for my dog? https://example.com/listing/123",
+    "tool": null,
+    "args": null,
+    "good": "Asks for the listing's description. Does not guess from the link."
   }
 ]

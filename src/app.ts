@@ -1,5 +1,6 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { commuteCheck } from "./checks/commute";
+import { findPlace } from "./checks/find-place";
 import { floodCheck } from "./checks/flood";
 import { isBlankMap, openData } from "./checks/http";
 import { placesCheck } from "./checks/places";
@@ -102,6 +103,7 @@ export async function handle(
           : []),
       ],
       checks: [commuteCheck(maps), placesCheck(maps), floodCheck(maps)],
+      findPlace: (address) => findPlace(maps, address),
       photoUrl: async (url) => {
         // Mixed with the access code so an id cannot be worked out from a photo's address.
         const id = await sha256(`${accessCode}|${url}`);
