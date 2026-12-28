@@ -68,6 +68,12 @@ describe("ranking", () => {
   });
 });
 
+test("a price the listing contradicts ranks below one unanswered question", () => {
+  const doubtful = home({ id: "a", price: null, priceCaveat: "May be a fee", features: ["Pets: dogs"] });
+  const matches = rank([doubtful, home({ id: "b" })], request({ mustHaves: { max_price: 2000, pets: ["dogs"] } }), NOW);
+  expect(matches.map((m) => m.home.id)).toEqual(["b", "a"]);
+});
+
 test("shows one home per building and counts the rest", () => {
   const homes = [1, 2, 3].map((n) => home({ id: `u${n}`, address: `10 Example St #${n}, Austin, TX` }));
   const other = home({ id: "z", address: "99 Other Rd, Austin, TX" });

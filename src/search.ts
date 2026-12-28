@@ -97,8 +97,11 @@ function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stal
   return must.length + nice.length ? "Meets everything you asked for." : "Fits your location.";
 }
 
-/** Doubts about a home: must-haves the listing leaves open, and whether it is still available. */
-const doubts = (m: Match) => count(m.mustHaves, "unknown") + Number(m.stale);
+/**
+ * Doubts about a home: must-haves the listing leaves open, whether it is still
+ * available, and a price the listing itself contradicts, which is worse than silence.
+ */
+const doubts = (m: Match) => count(m.mustHaves, "unknown") + Number(m.stale) + Number(m.home.priceCaveat !== null);
 
 type Wanted = Pick<SearchRequest, "mustHaves" | "niceToHaves">;
 
