@@ -28,7 +28,7 @@ It does not check transit times, schools or crime, and says so. It is built not 
 ## Three tools
 
 - **`search_homes`** shows up to five homes as cards, one per building, best first, each with its main trade-off. A map above them has a numbered pin for each. If nothing fits, it says which requirement to relax and what that gains.
-- **`check_listing`** checks a listing you paste from any site against the same requirements, quoting its text. A price, size, year or HOA fee is shown only if that number really is in the text.
+- **`check_listing`** checks a listing you paste from any site against the same requirements, quoting its text. A size, year or HOA fee is shown only if that number really is in the text. So is a price, unless the text gives none, and then the card says to confirm it.
 - **`compare_homes`** puts two to four homes from either tool side by side. It can answer a new question about them, such as a different commute, without another search.
 
 ## How it works
@@ -87,7 +87,7 @@ HousingFeed's free usage covers about 55 new rental searches a month, then pause
 [evals/requests.json](evals/requests.json) holds 22 realistic requests, the arguments we expect, and what a good reply does. They include an impossible budget, an accessibility need, a request for a religious neighborhood, a pasted listing, and three that should not call a tool at all.
 
 - `npm run evals` sends the 19 that call a tool through the whole server, on listings saved earlier and with live map services. It checks that no shown home fails a must-have, that every quote really is in the listing, and that no search is a dead end. The saved listings are licensed data, so they are not in this repository, and the command skips without them.
-- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That has only been started.** The first request showed the cards and map correctly on a phone, but the reply repeated them. Tighter instructions removed its extra map and photos but not its list, so each result now leads with what a good reply says. The comparison, pasted listings and location checks have not been tried there.
+- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 22 requests by hand. **That has only been started.** The first request showed the cards and map correctly on a phone, but the reply repeated them. Tighter instructions removed its extra map and photos but not its list, so each result now leads with what a good reply says. The comparison, a pasted listing, and the drive time and flood checks have now been tried there too, and fixed where needed.
 
 ## Known limits
 

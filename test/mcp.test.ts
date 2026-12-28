@@ -81,7 +81,16 @@ describe("checking a pasted listing", () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  test("does not show a price the text never mentions", async () => {
+  test("keeps a price ChatGPT left out of the text, and says to confirm it", async () => {
+    const { structuredContent: out } = await check({
+      mode: "buy", text: "Charming 3 bed home with a two-car garage. HOA $45 a month.", price: 465_000, beds: 3, must_haves: { max_price: 480_000, min_beds: 3 },
+    });
+    expect(out.homes[0]).toMatchObject({ price: 465_000, mustHaves: [{ status: "pass" }, { status: "pass" }] });
+    expect(out.notes.join(" ")).toContain("confirm it on the listing");
+    expect(out.reply).toMatchObject({ startWith: "It fits what they asked for.", because: "It meets: Up to $480,000, 3+ bedrooms." });
+  });
+
+  test("does not show a price that disagrees with the text", async () => {
     const { structuredContent: out } = await check({ mode: "rent", text, price: 1900, must_haves: { max_price: 2000 } });
     expect(out.homes[0]).toMatchObject({ price: null, mustHaves: [{ status: "unknown" }] });
     expect(out.notes.join(" ")).toContain("does not say so: price");

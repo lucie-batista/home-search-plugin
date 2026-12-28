@@ -9,7 +9,7 @@ import { type Home, PROPERTY_TYPES } from "./types";
 export const pastedSchema = z.object({
   mode: z.enum(["rent", "buy"]),
   text: z.string().trim().min(20).max(10_000)
-    .describe("The listing's description and details, exactly as the user pasted them. Do not summarize or correct"),
+    .describe("Everything the user pasted about the listing, word for word, including the address and price at the top. Do not summarize or correct"),
   address: z.string().trim().min(5).max(200).optional()
     .describe("With city and state. Needed for commute, nearby places, roads and flood risk"),
   price: z.number().positive().optional().describe("Sale price, or rent per month"),
@@ -27,13 +27,18 @@ export type Pasted = z.infer<typeof pastedSchema>;
  * Whether a number appears in the text, so a figure ChatGPT misread or made up
  * is not shown as the listing's. "$450,000", "$450K" and "$1.2M" all count.
  */
-export function statesNumber(text: string, n: number): boolean {
-  for (const [, digits, unit] of text.matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*(k|m|thousand|million)\b)?/gi)) {
+export const statesNumber = (text: string, n: number): boolean => numbersIn(text).some((m) => Math.abs(m.value - n) < 0.01);
+
+function numbersIn(text: string): { value: number; dollars: boolean }[] {
+  return [...text.matchAll(/(\$\s?)?(\d[\d,]*(?:\.\d+)?)(?:\s*(k|m|thousand|million)\b)?/gi)].map(([, dollars, digits, unit]) => {
     const scale = /^[kt]/i.test(unit ?? "") ? 1000 : unit ? 1_000_000 : 1;
-    if (Math.abs(Number(digits!.replaceAll(",", "")) * scale - n) < 0.01) return true;
-  }
-  return false;
+    return { value: Number(digits!.replaceAll(",", "")) * scale, dollars: dollars !== undefined };
+  });
 }
+
+/** Whether the text gives a price at all, and not only an HOA fee or a pet deposit. */
+const statesPrice = (text: string, mode: Pasted["mode"]) =>
+  numbersIn(text).some((m) => m.dollars && m.value >= (mode === "buy" ? 20_000 : 500));
 
 export function pastedHome(p: Pasted, place: { lat: number; lon: number } | null, now: Date): { home: Home; notes: string[] } {
   const notes: string[] = [];
@@ -44,7 +49,10 @@ export function pastedHome(p: Pasted, place: { lat: number; lon: number } | null
     ignored.push(label);
     return null;
   };
-  const price = stated("price", p.price);
+  // ChatGPT may leave the price out of the text it passes on. Only a price that
+  // disagrees with the text is dropped: hiding one the user can see is worse.
+  const priceMissing = p.price !== undefined && !statesPrice(p.text, p.mode);
+  const price = priceMissing ? p.price! : stated("price", p.price);
   const beds = p.beds ?? null;
   const caveat = p.mode === "rent" ? rentCaveat(price, beds, p.text) : null;
   const sqft = stated("size", p.sqft);
@@ -52,6 +60,7 @@ export function pastedHome(p: Pasted, place: { lat: number; lon: number } | null
   // A listing says "no HOA" more often than "$0".
   const hoaMonthly = p.hoa_monthly === 0 ? 0 : stated("HOA fee", p.hoa_monthly);
 
+  if (priceMissing) notes.push("The price was not in the listing text that was checked, so confirm it on the listing.");
   if (ignored.length) notes.push(`Left as unknown because the pasted text does not say so: ${ignored.join(", ")}.`);
   if (p.mode === "rent" && isRoomRental({ features: [], description: p.text })) {
     notes.push("This looks like a room in a shared home, not a whole home.");

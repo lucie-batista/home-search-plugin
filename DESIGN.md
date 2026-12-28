@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. The comparison, pasted listings, location checks and the rest of the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. The comparison, a pasted listing, and the drive time and flood checks have been used there too. Most of the 22 test requests have not. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -69,7 +69,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 RentCast listings have no photos, description, amenities or listing URL. For those:
 
 - Cards show "No photo available", the facts, and a Map button that opens Google Maps. The map above the cards shows where they are.
-- "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a price, size, year or HOA fee that is not in the text.
+- "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a size, year or HOA fee that is not in the text, and a price that disagrees with it.
 - Every card from a search shows how long ago the home was listed, so staleness is visible.
 
 For every home, transit travel time has no free source we could use. It is reported as unknown, and distance to a stop can be checked instead.
@@ -135,7 +135,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 | Request limits and cache | One SQLite Durable Object | Its counter is atomic. KV is eventually consistent, so two searches could both pass the last slot |
 | Location check cost | Check the best homes first, more only if fewer than five pass, and stop at 40 requests | A free Worker may make 50 per search |
 | Slow searches | After 20 seconds, stop widening the search. After 40, stop asking maps and show the rest as unknown | ChatGPT gives up on a slow tool |
-| Pasted numbers | Drop a price, size, year or HOA fee that is not in the text | ChatGPT may misread or invent one |
+| Pasted numbers | Drop a size, year or HOA fee that is not in the text, and a price that disagrees with it. If the text has no price, show it and say to confirm it | ChatGPT may misread or invent one, but it also leaves things out |
 | Photos | Pass them through the server, only for addresses saved from a search | ChatGPT's page may only load from hosts named in advance, and listings use hundreds |
 | Map | A still map from US Geological Survey pictures, with numbered pins that match the cards. Each card keeps a Map button for Google Maps | Public domain, no key and no map library. OpenStreetMap's pictures need a Referer header, which a page inside ChatGPT may not send. If the map cannot load, it is left out and the cards still work |
 | Pages in ChatGPT | Plain HTML and JavaScript that speak the MCP Apps protocol directly | The official client library adds about 300 KB |
@@ -172,6 +172,7 @@ What this testing found, all fixed:
 | An impossible budget got no suggestion | Look at any price, then describe the closest home |
 | "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
 | In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. That removed the map, not the list, so results now also lead with the home to start with, why, and what to check. ChatGPT can still ignore this |
+| In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 
 ## Left to do
