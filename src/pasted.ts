@@ -28,8 +28,8 @@ export type Pasted = z.infer<typeof pastedSchema>;
  * is not shown as the listing's. "$450,000", "$450K" and "$1.2M" all count.
  */
 export function statesNumber(text: string, n: number): boolean {
-  for (const [, digits, unit] of text.matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*([km])\b)?/gi)) {
-    const scale = unit?.toLowerCase() === "k" ? 1000 : unit?.toLowerCase() === "m" ? 1_000_000 : 1;
+  for (const [, digits, unit] of text.matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*(k|m|thousand|million)\b)?/gi)) {
+    const scale = /^[kt]/i.test(unit ?? "") ? 1000 : unit ? 1_000_000 : 1;
     if (Math.abs(Number(digits!.replaceAll(",", "")) * scale - n) < 0.01) return true;
   }
   return false;

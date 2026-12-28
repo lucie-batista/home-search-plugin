@@ -79,3 +79,23 @@ test.each([
 ] as const)("room rental or whole home: %s", (description, room) => {
   expect(isRoomRental({ features: [], description })).toBe(room);
 });
+
+/** Phrases that were once read the wrong way round, found by reviewing the rules. */
+test.each([
+  ["Don't miss the balcony!", "pass"], ["You won’t believe the balcony views.", "pass"], ["Not only a balcony but a roof deck.", "pass"],
+  ["Does not have its own balcony.", "fail"], ["The unit doesn’t have a balcony.", "fail"], ["Balcony: No", "fail"], ["Balcony not included.", "fail"],
+  ["The balcony is not heated.", "unknown"], ["We're not sure the balcony is safe.", "unknown"],
+])("balcony: %s", (description, status) => {
+  expect(mentions({ features: [], description }, ["balcony"]).status).toBe(status);
+});
+
+test.each([
+  ["Not pet friendly.", "fail", "fail"], ["Pets allowed: No", "fail", "fail"], ["This is a pet-free building.", "fail", "fail"],
+  ["No smoking or pets.", "fail", "fail"], ["We do not allow pets.", "fail", "fail"], ["No dogs or cats.", "fail", "fail"],
+  ["Dogs and cats allowed.", "pass", "pass"], ["Cats and dogs OK.", "pass", "pass"], ["Dogs are allowed.", "pass", "unknown"],
+  ["Cat friendly, dogs not welcome.", "fail", "pass"], ["No pet fee.", "unknown", "unknown"], ["No pet fee! Dogs welcome.", "pass", "unknown"],
+  ["Pet friendly. No dogs over 50 lbs.", "pass", "pass"], ["Dog park nearby.", "unknown", "unknown"],
+])("pets: %s", (description, dogs, cats) => {
+  const home = { features: [], description };
+  expect([petPolicy(home, "dogs").status, petPolicy(home, "cats").status]).toEqual([dogs, cats]);
+});

@@ -1,9 +1,9 @@
 import type { Criteria } from "./criteria";
 
-const GROUP = "white|black|african|hispanic|latin[oax]|asian|indian|jewish|christian|catholic|muslim|hindu|gay|straight|american|immigrant|foreign";
+const GROUP = "white|black|african|hispanic|latin[oax]|asian|indian|jewish|christian|catholic|muslim|hindu|gay|american|immigrant|foreign|chinese|korean|japanese|vietnamese|filipino|mexican|puerto rican|dominican|russian|polish|italian|irish|arab|orthodox|lgbtq?|straight";
 const PLACE = "people|person|neighbou?rhood|area|communit(?:y|ies)|residents?|famil(?:y|ies)|tenants?|neighbou?rs?|population";
 const PROTECTED = new RegExp(
-  `\\b(?:${GROUP})s?[\\s-]+(?:${PLACE})\\b|\\bno (?:kids|children|families|immigrants|section 8)\\b|\\b(?:adults|christians|whites|women|men) only\\b|\\b(?:racial|ethnic|religious|demographic)\\w*`,
+  `\\b(?:${GROUP})s?[\\s-]+(?:friendly )?(?:${PLACE})\\b|\\bno (?:kids|children|families|immigrants|section 8)\\b|\\b(?:child|kid)[\\s-]?free\\b|\\b(?:mostly|mainly|predominantly|majority) (?:${GROUP})\\b|\\b\\w+[\\s-]speaking (?:${PLACE})\\b|\\b(?:adults|christians|whites|women|men) only\\b|\\b(?:racial|ethnic|religious|demographic)\\w*`,
   "i",
 );
 

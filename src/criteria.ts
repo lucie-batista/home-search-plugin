@@ -22,6 +22,8 @@ const nearbySchema = z.object({
 
 export type Nearby = z.infer<typeof nearbySchema>;
 
+const TRIPS: Record<Commute["by"], string> = { drive: "drive", bike: "bike ride", walk: "walk", transit: "transit ride" };
+
 const PLACE_LABELS: Record<Nearby["place"], string> = {
   grocery: "Supermarket", park: "Park", train: "Train station", bus: "Bus stop",
 };
@@ -109,7 +111,7 @@ export function evaluate(
   }
   if (c.max_beds !== undefined) {
     const max = c.max_beds;
-    compare("max_beds", max === 0 ? "Studio" : `At most ${max} bedrooms`, home.beds, (n) => n <= max);
+    compare("max_beds", max === 0 ? "Studio" : `At most ${max} bedroom${max === 1 ? "" : "s"}`, home.beds, (n) => n <= max);
   }
   if (c.min_baths !== undefined) {
     const min = c.min_baths;
@@ -144,7 +146,7 @@ export function evaluate(
   }
   if (c.max_days_listed !== undefined) {
     const max = c.max_days_listed;
-    compare("max_days_listed", `Listed in the last ${max} days`, daysListed(home, now), (n) => n <= max);
+    compare("max_days_listed", max === 1 ? "Listed in the last day" : `Listed in the last ${max} days`, daysListed(home, now), (n) => n <= max);
   }
   for (const pet of c.pets ?? []) {
     const { status, evidence, limit } = petPolicy(home, pet);
@@ -164,7 +166,7 @@ export function evaluate(
     });
   };
   for (const commute of c.commutes ?? []) {
-    fromFact(commuteKey(commute), `Within ${commute.max_minutes} min ${commute.by} of ${commute.to.split(",")[0]}`);
+    fromFact(commuteKey(commute), `Within ${commute.max_minutes} min ${TRIPS[commute.by]} of ${commute.to.split(",")[0]}`);
   }
   for (const nearby of c.nearby ?? []) {
     fromFact(nearbyKey(nearby), `${PLACE_LABELS[nearby.place]} within ${nearby.max_miles} mi`);

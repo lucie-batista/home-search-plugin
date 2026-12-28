@@ -29,8 +29,19 @@ function quote(passage: string, at: number): string {
 }
 
 // "no balcony" and "no private balcony", but not "no fee parking included".
-const NEGATED_BEFORE = /\b(?:no|without|lacks?)\s+(?:(?!fees?\b|broker\b)[\w-]+\s+)?$|\b(?:not|never|cannot|\w+n't)\b[^,;:]{0,20}$/i;
-const NEGATED_AFTER = /^[^,;:.]{0,15}\b(not|isn't|aren't|unavailable|prohibited)\b/i;
+const NO = /\b(?:no|without|lacks?)\s+(?:(?!fees?\b|broker\b)[\w-]+\s+)?$/i;
+// "does not have its own balcony"
+const DOES_NOT_HAVE =
+  /\b(?:not|never|cannot|\w+n['’]t)\s+(?:(?:have|has|include[sd]?|offer(?:s|ed)?|provide[sd]?|comes?|with|contain|feature|allow|permit|currently|an?|any|the|its|their|own|access|to)\s+)+(?:(?!mention\b)[\w-]+\s+)?$/i;
+// "Parking not included", "Elevator: No"
+const NOT_THERE =
+  /^[^,;:.]{0,15}\b(?:(?:not|isn['’]t|aren['’]t)\s+(?:currently\s+)?(?:available|included|allowed|permitted|provided|offered)|unavailable|prohibited)\b|^\s*[:–-]\s*(?:no|none)\b(?!\s+[a-z])/i;
+// "Don't miss the balcony!" and "not only a balcony" are not a no.
+const FIGURE_OF_SPEECH =
+  /\b(?:not|never|cannot|\w+n['’]t)\s+(?:want\s+to\s+)?(?:miss|believe|beat|forget|overlook|only|just|to\s+mention|far\s+from)\b/i;
+// Any other "not" close by could mean either, so it counts as unknown.
+const NOT_BEFORE = /\b(?:not|never|cannot|\w+n['’]t)\b[^,;:]{0,20}$/i;
+const NOT_AFTER = /^[^,;:.]{0,15}\b(?:not|isn['’]t|aren['’]t)\b/i;
 // "Laundry hookup" and "washer connections" are not laundry.
 const ONLY_CONNECTIONS = /^[\s\w/-]{0,14}\b(?:hook-?ups?|connections?)\b/i;
 
@@ -49,16 +60,29 @@ export function mentions(home: Pick<Home, "features" | "description">, terms: st
     const evidence = quote(passage, match.index);
     const before = passage.slice(0, match.index);
     const after = passage.slice(match.index + match[0].length);
-    if (NEGATED_BEFORE.test(before) || NEGATED_AFTER.test(after)) denied ??= { status: "fail", evidence, limit: null };
-    else if (ONLY_CONNECTIONS.test(after)) doubtful ??= { status: "unknown", evidence, limit: null };
+    const unclear = NOT_AFTER.test(after) || (NOT_BEFORE.test(before) && !FIGURE_OF_SPEECH.test(before));
+    if (NO.test(before) || DOES_NOT_HAVE.test(before) || NOT_THERE.test(after)) denied ??= { status: "fail", evidence, limit: null };
+    else if (unclear || ONLY_CONNECTIONS.test(after)) doubtful ??= { status: "unknown", evidence, limit: null };
     else return { status: "pass", evidence, limit: null };
   }
   return denied ?? doubtful ?? UNKNOWN;
 }
 
-const PETS_DENIED = /\bno (pets|animals)\b|\bpets?\b[^.;]{0,12}\bnot (allowed|permitted|accepted)|\bpets?:\s*(no|none)\b|\bservice animals only\b/i;
+const OK = "friendly|allowed|ok|okay|welcome|permitted|accepted";
+const REFUSES = "(?:not|cannot|n['’]t)\\s+(?:allow|accept|permit)\\s+(?:any\\s+)?";
+
+// "No pet fee" and "no dogs over 50 lbs" are not a ban.
+const NOT_A_BAN = "(?!\\s+(?:fees?|deposits?|rent|charges?|restrictions?|limits?|breeds?|over|above|larger|bigger)\\b)";
+
+/** Words that refuse an animal, where `who` is a pattern such as "dogs?". */
+const refused = (who: string) =>
+  `\\bno (?:\\w+ (?:or|and) )?${who}\\b${NOT_A_BAN}|\\b${who}\\b[^.;,]{0,12}\\bnot (?:${OK})\\b|\\bnot (?:an? )?${who}[\\s-]+friendly\\b|\\b${who}[\\s-]+(?:${OK})\\s*[:?-]\\s*no\\b|${REFUSES}${who}\\b`;
+/** Words that accept one. */
+const accepted = (who: string) => `\\b${who}(?:\\s+(?:are|is))?[\\s-]+(?:${OK})\\b|\\b(?:allows?|accepts?|welcomes?)\\s+${who}\\b`;
+
+const PETS_DENIED = new RegExp(`${refused("(?:pets?|animals?)")}|\\bpets?:\\s*(?:no|none)\\b|\\bpet[\\s-]free\\b|\\bservice animals only\\b`, "i");
 const PETS_CONDITIONAL = /\bpets?\b[^.;]{0,40}\b(case[- ]by[- ]case|negotiable|upon approval|with approval|considered)\b/i;
-const PETS_ALLOWED = /\bpets?[\s-]+(friendly|allowed|ok|okay|welcome|permitted)\b|\bpets are (welcome|allowed|ok)\b/i;
+const PETS_ALLOWED = new RegExp(accepted("pets?"), "i");
 
 const DOG_LIMITS: [RegExp, (match: RegExpExecArray) => string][] = [
   [/\bsmall (?:dogs?|pets?|breeds?)\b|\bno (?:large|big) (?:dogs?|pets?|breeds?)\b/i, () => "Small dogs only"],
@@ -80,8 +104,9 @@ function dogLimit(all: string[]): { limit: string; evidence: string } | null {
 export function petPolicy(home: Pick<Home, "features" | "description">, pet: "dogs" | "cats"): TextFact {
   const one = pet.slice(0, -1);
   const other = pet === "dogs" ? "cats?" : "dogs?";
-  const denied = new RegExp(`\\bno ${one}s?\\b|\\b${one}s?\\b[^.;,]{0,12}\\bnot (allowed|permitted|accepted)|\\b${other} only\\b`, "i");
-  const allowed = new RegExp(`\\b${one}s?[\\s-]+(friendly|allowed|ok|okay|welcome|permitted)\\b|\\bpets?:[^.;]*\\b${one}s?\\b`, "i");
+  const denied = new RegExp(`${refused(`${one}s?`)}|\\b${other} only\\b`, "i");
+  // "Dogs and cats allowed" answers for both.
+  const allowed = new RegExp(`${accepted(`${one}s?(?:\\s*(?:and|&|or|/)\\s*${other})?`)}|\\b(?:allows?|accepts?|welcomes?)\\s+${other}\\s+(?:and|&|or)\\s+${one}s?\\b|\\bpets?:[^.;]*\\b${one}s?\\b`, "i");
 
   // A restriction anywhere outweighs a general "pet friendly" elsewhere.
   const rules: [RegExp, CriterionStatus][] = [

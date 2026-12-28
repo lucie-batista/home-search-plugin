@@ -127,6 +127,7 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 - Unit tests for filtering, dedupe, ranking and relaxation.
 - 22 realistic requests in `evals/`. The server's half runs on saved listings with `npm run evals`. ChatGPT's half, the arguments it sends and its reply, is checked by hand and is still to do.
 - Running them found two faults: a later search changed what an earlier comparison meant, and an impossible budget got no suggestion.
+- A review of the text rules found phrases read backwards: "Not pet friendly" passed, and "Don't miss the balcony!" failed. Clear refusals now fail, figures of speech do not, and any other nearby "not" is unknown.
 - A later run found FEMA's map blank for all of Travis County. The flood check said unknown, but the roads check would have called every home quiet in the same situation. It now looks further out before saying so, and blank answers are not saved.
 - Failure cases: provider down, quota spent, ambiguous city, zero results.
 
