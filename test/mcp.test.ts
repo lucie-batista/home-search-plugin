@@ -49,6 +49,9 @@ async function rpc(method: string, params: object = {}) {
   return JSON.parse((body.startsWith("{") ? body : body.match(/^data: (\{.*)$/m)?.[1]) ?? "null").result;
 }
 
+/** Requests to a listing source, not to a map. */
+const listingRequests = () => fetchFn.mock.calls.filter(([input]) => /apify|rentcast/.test(String(input)));
+
 const search = (args: object) => rpc("tools/call", { name: "search_homes", arguments: args });
 
 test("each tool points at a page that exists, with a script that parses", async () => {
@@ -160,7 +163,28 @@ test("the same search twice asks the source once", async () => {
   const args = { mode: "rent", city: "Austin", state: "TX" };
   await search(args);
   await search(args);
-  expect(fetchFn).toHaveBeenCalledTimes(1);
+  expect(listingRequests()).toHaveLength(1);
+});
+
+describe("searches that cannot work stop before asking a listing source", () => {
+  test("a city that is not on the map", async () => {
+    fetchFn.mockImplementation(async (input) => Response.json(String(input).includes("nominatim") ? [] : [listing]));
+    const result = await search({ mode: "rent", city: "Autsin", state: "TX" });
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("no Autsin, TX on the map");
+    expect(listingRequests()).toEqual([]);
+  });
+
+  test("a lowest price above the highest", async () => {
+    const result = await search({ mode: "rent", city: "Austin", state: "TX", must_haves: { min_price: 3000, max_price: 2000 } });
+    expect(result.content[0].text).toContain("lowest price is above the highest");
+    expect(listingRequests()).toEqual([]);
+  });
+});
+
+test("a city given with its state still finds homes", async () => {
+  const { structuredContent } = await search({ mode: "rent", city: "Austin, TX", state: "TX" });
+  expect(structuredContent).toMatchObject({ location: "Austin, TX", totalMatches: 1 });
 });
 
 test("a dangerous listing link is not passed on", async () => {

@@ -24,27 +24,28 @@ export const page = ({ title, loading, failure, styles, script }: Page): string 
   :root {
     color-scheme: light dark; font: 15px/1.45 system-ui, sans-serif;
     --text: light-dark(#1a1a1a, #f2f2f2); --muted: light-dark(#5c5c5c, #b4b4b4);
-    --line: light-dark(#e4e4e4, #444); --fill: light-dark(#f3f3f3, #2b2b2b);
+    --line: light-dark(#e3e3e3, #3d3d3d); --fill: light-dark(#f4f4f4, #2a2a2a);
     --pass: light-dark(#176b3a, #7fd6a2); --fail: light-dark(#a32020, #ff9d9d); --unknown: light-dark(#7a5200, #f0c36a);
   }
   body { margin: 0; color: var(--text); }
   main { padding: 0 16px; }
   /* In ChatGPT, main's own top and bottom padding did not show. */
   main::before, main::after { content: ""; display: block; height: 20px; }
-  h1 { font-size: 1.05rem; margin: 0 0 12px; }
+  h1 { font-size: 1.2rem; line-height: 1.3; margin: 0; }
   h2 { font-size: 1rem; margin: 0; }
   p { margin: 4px 0 0; }
   .muted { color: var(--muted); }
-  .photo { width: 168px; height: 126px; border-radius: 8px; object-fit: cover; background: var(--fill); }
+  .photo { display: block; width: 100%; object-fit: cover; background: var(--fill); }
   .pass { color: var(--pass); } .fail { color: var(--fail); } .unknown { color: var(--unknown); }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
-  button { font: inherit; font-size: .9rem; color: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  button { font: inherit; font-size: .9rem; color: inherit; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px; cursor: pointer; }
   button:hover { background: var(--fill); }
   button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   button:disabled { opacity: .5; cursor: default; }
   button[aria-pressed="true"] { background: var(--fill); }
-  .primary { background: var(--text); color: light-dark(#fff, #1a1a1a); }
+  .primary { background: var(--text); border-color: var(--text); color: light-dark(#fff, #1a1a1a); font-weight: 600; }
   .primary:hover { background: var(--muted); }
+  .notes { margin-top: 16px; }
   [hidden] { display: none; }
   .small { font-size: .85rem; }
 ${styles}
@@ -69,8 +70,8 @@ ${styles}
   }
   const usd = (n) => "$" + n.toLocaleString("en-US");
 
-  function openButton(parent, text, url, label) {
-    const button = add(parent, "button", text);
+  function openButton(parent, text, url, label, className) {
+    const button = add(parent, "button", text, className);
     button.type = "button";
     button.setAttribute("aria-label", label);
     button.addEventListener("click", () => send({ id: nextId++, method: "ui/open-link", params: { url } }));
@@ -96,7 +97,9 @@ ${styles}
 
 ${script}
   function applyTheme(context) {
-    if (context && context.theme) document.documentElement.style.colorScheme = context.theme;
+    if (!context || !context.theme) return;
+    document.documentElement.style.colorScheme = context.theme;
+    document.documentElement.dataset.theme = context.theme;
   }
 
   window.addEventListener("message", (event) => {

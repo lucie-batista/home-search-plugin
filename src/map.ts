@@ -8,14 +8,17 @@
 export const MAP_ORIGIN = "https://basemap.nationalmap.gov";
 
 export const mapStyles = `
-  .map { position: relative; overflow: hidden; height: 260px; border-radius: 8px; background: var(--fill); }
+  .map { position: relative; overflow: hidden; height: 260px; margin-top: 14px; border-radius: 14px; background: var(--fill); }
   .map img { position: absolute; max-width: none; }
-  .pin, .number { background: #1a1a1a; color: #fff; font-size: .85rem; font-weight: 600; border-radius: 999px; min-width: 26px; height: 26px; line-height: 26px; text-align: center; }
-  .pin { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; box-shadow: 0 0 0 2px #fff, 0 1px 5px 2px rgb(0 0 0 / .4); }
-  .pin:hover, .pin:focus-visible { background: #1558b0; z-index: 1; }
-  .number { display: inline-block; margin-right: 8px; box-shadow: 0 0 0 1px light-dark(transparent, #aaa); }
-  .credit { margin-bottom: 12px; }
-  .chosen { outline: 2px solid var(--muted); outline-offset: 4px; border-radius: 4px; }
+  .tiles { position: absolute; inset: 0; filter: saturate(.55) contrast(.92) brightness(1.03); }
+  /* The pictures only come in light colors, so dark mode turns them over and keeps the hues. */
+  [data-theme="dark"] .tiles { filter: invert(1) hue-rotate(180deg) saturate(.5) brightness(.95) contrast(.82); }
+  .pin, .number { background: var(--text); color: light-dark(#fff, #1a1a1a); font-size: .85rem; font-weight: 600; border-radius: 999px; min-width: 26px; height: 26px; line-height: 26px; text-align: center; }
+  .pin { position: absolute; transform: translate(-50%, -50%); padding: 0; border: 0; box-shadow: 0 0 0 2px light-dark(#fff, #1a1a1a), 0 2px 6px 2px rgb(0 0 0 / .35); }
+  .pin:hover, .pin:focus-visible, .pin.active { background: light-dark(#1558b0, #8ec1ff); z-index: 1; }
+  .number { display: inline-block; margin-right: 8px; }
+  .credit { font-size: .75rem; }
+  .chosen { border-color: var(--text); }
 `;
 
 /** Part of the page's script. Needs add() from page.ts. */
@@ -74,13 +77,14 @@ export const mapScript = `
       if (!width || width === drawn) return;
       drawn = width;
       map.replaceChildren();
+      const tiles = add(map, "div", "", "tiles");
       const { zoom, tile, left, top, pins } = fitMap(located, width, height);
       let failed = 0, asked = 0;
       // Whole pixels, so no gaps show between pictures.
       const edge = (n) => Math.round(n * tile);
       for (let x = Math.floor(left / tile); x * tile < left + width; x++) {
         for (let y = Math.floor(top / tile); y * tile < top + height; y++) {
-          const img = add(map, "img");
+          const img = add(tiles, "img");
           asked++;
           img.alt = "";
           img.style.left = edge(x) - left + "px";
@@ -99,6 +103,8 @@ export const mapScript = `
         pin.style.top = pins[i].y + "px";
         pin.setAttribute("aria-label", "Go to " + home.address);
         pin.title = home.address;
+        home.card.onmouseenter = () => pin.classList.add("active");
+        home.card.onmouseleave = () => pin.classList.remove("active");
         pin.addEventListener("click", () => {
           cards.forEach((card) => card.classList.toggle("chosen", card === home.card));
           home.card.scrollIntoView({ block: "nearest", behavior: "smooth" });

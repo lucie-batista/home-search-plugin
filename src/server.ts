@@ -12,8 +12,8 @@ import { checkHome, type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v12.html";
-export const COMPARE_URI = "ui://homes/compare-v5.html";
+export const RESULTS_URI = "ui://homes/results-v13.html";
+export const COMPARE_URI = "ui://homes/compare-v6.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
 /** A home as it was shown, with what the user was looking for. */
@@ -89,6 +89,9 @@ const outputSchema = z.object({
       beds: z.number().nullable(),
       baths: z.number().nullable(),
       sqft: z.number().nullable(),
+      propertyType: z.string().nullable(),
+      yearBuilt: z.number().nullable(),
+      hoaMonthly: z.number().nullable(),
       photoUrl: z.string().nullable(),
       listingUrl: z.string().nullable(),
       mapUrl: z.string().nullable(),
@@ -147,6 +150,14 @@ const compareOutput = z.object({
 
 export type SearchOutput = z.infer<typeof outputSchema>;
 
+/** ChatGPT sometimes repeats the state in the city, as in "Austin, TX". */
+const cityOf = (city: string) => (NYC.test(city) ? "New York" : city.replace(/,.*$/, "").trim());
+
+/** A range nothing can meet, so a search would be wasted. */
+const impossible = ({ min_price, max_price, min_beds, max_beds }: Criteria) =>
+  (min_price !== undefined && max_price !== undefined && min_price > max_price && "lowest price is above the highest") ||
+  (min_beds !== undefined && max_beds !== undefined && min_beds > max_beds && "fewest bedrooms is above the most") || null;
+
 const NYC = /^(new york city|nyc|new york,? ny)$/i;
 
 const httpUrl = (url: string | null) => (url && /^https?:\/\//i.test(url) ? url : null);
@@ -174,6 +185,9 @@ async function present({ home, ...match }: Match, { mustHaves, niceToHaves }: Pi
     beds: home.beds,
     baths: home.baths,
     sqft: home.sqft,
+    propertyType: home.propertyType,
+    yearBuilt: home.yearBuilt,
+    hoaMonthly: home.hoaMonthly,
     photoUrl: await photoOf(home, deps),
     listingUrl: httpUrl(home.listingUrl),
     mapUrl: mapUrl(home),
@@ -298,11 +312,17 @@ export function createServer(deps: Deps): McpServer {
       const nice = removeProtected(input.nice_to_haves ?? {});
       const request: SearchRequest = {
         mode: input.mode,
-        location: { city: NYC.test(input.city) ? "New York" : input.city, state: input.state },
+        location: { city: cityOf(input.city), state: input.state },
         mustHaves: must.criteria,
         niceToHaves: nice.criteria,
         cheapestFirst: input.cheapest_first,
       };
+      const problem = impossible(request.mustHaves);
+      if (problem) return failed(`These requirements cannot be met: the ${problem}. Ask the user which they meant.`);
+      // A city that does not exist would cost a 30-second wait and then a paid request.
+      const { city, state } = request.location;
+      const known = await deps.findPlace(`${city}, ${state}`).catch(() => "map unavailable");
+      if (!known) return failed(`There is no ${city}, ${state} on the map. If it is a misspelling, correct it and search again. Otherwise ask the user where they mean.`);
       const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
       const homes = await Promise.all(outcome.matches.map((match) => present(match, request, deps)));
       const output: SearchOutput = {

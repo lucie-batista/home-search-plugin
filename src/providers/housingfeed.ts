@@ -24,7 +24,10 @@ const TYPES: Record<string, PropertyType> = {
   apartment: "apartment", house: "house", condo: "condo", townhouse: "townhouse", room: "room",
 };
 
-const same = (a: string | null | undefined, b: string) => a?.trim().toLowerCase() === b.trim().toLowerCase();
+/** "St. Louis" and "Saint Louis" are one city. */
+const plain = (name: string) =>
+  name.trim().toLowerCase().replace(/^(st|ft|mt)\b\.?/, (_, short: string) => ({ st: "saint", ft: "fort", mt: "mount" })[short]!);
+const same = (a: string | null | undefined, b: string) => !!a && plain(a) === plain(b);
 
 /**
  * Location fields can disagree: homes in Ithaca arrive with a Brooklyn zip code,
