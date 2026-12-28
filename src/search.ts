@@ -21,6 +21,8 @@ export interface SearchOutcome {
   matches: Match[];
   /** Homes that fit, including those not shown. */
   totalMatches: number;
+  /** How many of those are confirmed on every must-have. The rest have an unknown. */
+  confirmedMatches: number;
   /** False when sources had more homes than we checked, so there may be more matches. */
   complete: boolean;
   suggestions: string[];
@@ -290,6 +292,7 @@ export async function searchHomes(
     return {
       matches: onePerBuilding(matches).slice(0, MAX_RESULTS),
       totalMatches: matches.length,
+      confirmedMatches: matches.filter((m) => m.mustHaves.every((c) => c.status === "pass")).length,
       complete: result.complete,
       suggestions: matches.length < 3 ? suggestRelaxations(homes, request, now, facts) : [],
       notes: found,
@@ -321,5 +324,5 @@ export async function searchHomes(
     suggestions = suggestRelaxations(dedupe(wider?.homes ?? []), request, now, facts);
   }
   if (!suggestions.length) suggestions = describeClosest(dedupe(seen), request, now, facts);
-  return { matches: [], totalMatches: 0, complete: true, suggestions, notes, searched: working !== undefined };
+  return { matches: [], totalMatches: 0, confirmedMatches: 0, complete: true, suggestions, notes, searched: working !== undefined };
 }

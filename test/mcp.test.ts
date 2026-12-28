@@ -156,7 +156,15 @@ test("a search returns checked homes with evidence", async () => {
     startWith: result.structuredContent.homes[0].address, because: expect.stringContaining("Allows dogs"), toCheck: "Passes every check.",
   });
   expect(result.content[0].text).toContain("ranked, best first");
-  expect(result.content[0].text).toContain("1 of the 1 shown is confirmed on every must-have");
+  expect(result.content[0].text).toContain("All 1 homes found are confirmed on every must-have");
+});
+
+test("homes with an unknown are not counted as confirmed", async () => {
+  const { structuredContent, content } = await search({
+    mode: "rent", city: "Austin", state: "TX", must_haves: { features: [{ label: "Elevator", terms: ["elevator"] }] },
+  });
+  expect(structuredContent.homes[0].mustHaves[0].status).toBe("unknown");
+  for (const text of [structuredContent.reply.format, content[0].text]) expect(text).toContain("Only 0 of the 1 homes found are confirmed");
 });
 
 test("the same search twice asks the source once", async () => {

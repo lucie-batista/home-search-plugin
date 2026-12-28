@@ -8,7 +8,7 @@ import { removeProtected } from "./fair-housing";
 import { MAP_ORIGIN } from "./map";
 import { resultsHtml } from "./results-ui";
 import { pastedHome, pastedSchema } from "./pasted";
-import { checkHome, type Match, searchHomes } from "./search";
+import { checkHome, type Match, searchHomes, type SearchOutcome } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
@@ -196,12 +196,20 @@ async function present({ home, ...match }: Match, { mustHaves, niceToHaves }: Pi
   };
 }
 
+/** The total includes homes with an unknown, which ChatGPT would otherwise report as matches. */
+function countOf({ totalMatches, confirmedMatches, complete }: SearchOutcome): string {
+  const total = `${totalMatches}${complete ? "" : " or more"}`;
+  return confirmedMatches === totalMatches
+    ? `All ${total} homes found are confirmed on every must-have.`
+    : `Only ${confirmedMatches} of the ${total} homes found ${confirmedMatches === 1 ? "is" : "are"} confirmed on every must-have. The rest are possible matches with something unknown, so never say they all match.`;
+}
+
 /** What a good reply says, so ChatGPT has less reason to write its own list. */
-function replyFor([first]: SearchOutput["homes"], { cheapestFirst }: SearchRequest): SearchOutput["reply"] {
+function replyFor([first]: SearchOutput["homes"], { cheapestFirst }: SearchRequest, count: string): SearchOutput["reply"] {
   if (!first) return null;
   const met = [...first.mustHaves, ...first.niceToHaves].filter((c) => c.status === "pass").map((c) => c.label);
   return {
-    format: "Two or three sentences about one home. The user is already looking at every home on a map and as cards, so no list of them.",
+    format: `Two or three sentences about one home. The user is already looking at every home on a map and as cards, so no list of them. If you give a number: ${count}`,
     startWith: first.address,
     because: `It ${cheapestFirst ? "is the cheapest of those with" : "has"} the fewest doubts${met.length ? `, and meets: ${met.join(", ")}` : ""}.`,
     toCheck: first.tradeoff,
@@ -220,7 +228,7 @@ function replyForPasted(home: SearchOutput["homes"][number]): SearchOutput["repl
 }
 
 /** Tells ChatGPT how to talk about results it can already see in structured form. */
-function guidance(output: SearchOutput, { cheapestFirst }: SearchRequest): string {
+function guidance(output: SearchOutput, { cheapestFirst }: SearchRequest, count: string): string {
   if (!output.searched) {
     return `The search could not run. ${output.notes.join(" ")} Tell the user this plainly. Do not say there are no homes, and do not invent any.`;
   }
@@ -234,12 +242,11 @@ function guidance(output: SearchOutput, { cheapestFirst }: SearchRequest): strin
       "Do not invent homes.",
     ].join(" ");
   }
-  const confirmed = output.homes.filter((h) => h.mustHaves.every((c) => c.status === "pass")).length;
   return [
-    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.mayHaveMore ? " or more" : ""} matching homes as cards with ${output.homes.some((h) => h.photoUrl) ? "photos, facts and links" : "facts"}, under a map of them.`,
+    `The user can already see ${output.homes.length} of ${output.totalMatches}${output.mayHaveMore ? " or more" : ""} possible matches as cards with ${output.homes.some((h) => h.photoUrl) ? "photos, facts and links" : "facts"}, under a map of them.`,
     "Your whole reply is two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
     "A second list or map would only repeat the cards, so do not add headings, lists, tables, links, images, maps or cards of your own, and do not look these homes or addresses up on the web or in a places search: that brings back other units and unrelated businesses.",
-    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then ${cheapestFirst ? "lowest price" : "fewest conditions, then most nice-to-haves, then newest"}. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
+    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then ${cheapestFirst ? "lowest price" : "fewest conditions, then most nice-to-haves, then newest"}. ${count}`,
     output.mayHaveMore ? "The source returns a limited number of listings per search. Mention that only if the user asks for more." : "",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
     "Rooms in shared homes are never shown, so do not offer to find one.",
@@ -327,7 +334,7 @@ export function createServer(deps: Deps): McpServer {
       const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
       const homes = await Promise.all(outcome.matches.map((match) => present(match, request, deps)));
       const output: SearchOutput = {
-        reply: replyFor(homes, request),
+        reply: replyFor(homes, request, countOf(outcome)),
         title: null,
         mode: request.mode,
         location: `${request.location.city}, ${request.location.state}`,
@@ -341,7 +348,7 @@ export function createServer(deps: Deps): McpServer {
           ...fairHousingNote([...must.removed, ...nice.removed]),
         ],
       };
-      return { structuredContent: output, content: [{ type: "text", text: guidance(output, request) }] };
+      return { structuredContent: output, content: [{ type: "text", text: guidance(output, request, countOf(outcome)) }] };
     },
   );
 
