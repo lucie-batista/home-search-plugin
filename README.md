@@ -39,7 +39,7 @@ Then press **Compare** on two cards, or paste a listing's description from any s
 |---|---|
 | Price, bedrooms, bathrooms, size, type, days listed | Listing facts |
 | Year built, HOA fee | Listing facts, mostly for sales |
-| Neighborhood | Listing facts, for rentals |
+| Neighborhood | The listing, or the home's position on OpenStreetMap when the listing does not say |
 | Dogs and cats, including size and breed limits | The listing's own words |
 | Anything else a listing might mention: balcony, elevator, parking | Phrases ChatGPT chooses, searched for in the listing and quoted |
 | Commute by car, bike or foot, up to 60 minutes | OpenStreetMap routing, without traffic |
@@ -115,6 +115,7 @@ HousingFeed's free usage covers about 55 new rental searches a month, then pause
 
 ## Known limits
 
+- For many neighborhoods the map has only a center point. Homes within half a mile pass with a note to confirm, homes over 1.5 miles away are left out, and the rest are unknown.
 - Distances to places are straight lines, so a station across a river can look close.
 - It searches one city or New York borough at a time, not a region or a zip code. Most testing used New York and Austin. Chicago, Seattle and Bozeman also worked for rentals.
 - RentCast has no photos, descriptions or listing links, so homes for sale show only facts and their place on the map. Pasting the listing's description into `check_listing` fills the gap.

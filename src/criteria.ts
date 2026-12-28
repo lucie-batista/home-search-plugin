@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { commuteKey } from "./checks/commute";
 import { FLOOD_KEY } from "./checks/flood";
+import { NEIGHBORHOOD_KEY } from "./checks/neighborhood";
 import { nearbyKey, ROADS_KEY } from "./checks/places";
 import type { Fact } from "./checks/check";
 import { mentions, petPolicy } from "./listing-text";
@@ -137,11 +138,6 @@ export function evaluate(
       type,
     );
   }
-  if (c.neighborhoods) {
-    const area = home.neighborhood;
-    const hit = area && c.neighborhoods.some((n) => area.toLowerCase().includes(n.toLowerCase()));
-    add("neighborhoods", `In ${c.neighborhoods.join(" or ")}`, area === null ? "unknown" : hit ? "pass" : "fail", area);
-  }
   if (c.max_hoa_monthly !== undefined) {
     const max = c.max_hoa_monthly;
     compare("max_hoa_monthly", `HOA fee up to ${usd(max)}/mo`, home.hoaMonthly, (n) => n <= max);
@@ -171,6 +167,13 @@ export function evaluate(
       checkedAt: fact?.checkedAt ?? now.toISOString(),
     });
   };
+  if (c.neighborhoods) {
+    const area = home.neighborhood;
+    const label = `In ${c.neighborhoods.join(" or ")}`;
+    const hit = area && c.neighborhoods.some((n) => area.toLowerCase().includes(n.toLowerCase()));
+    if (area === null) fromFact(NEIGHBORHOOD_KEY, label);
+    else add(NEIGHBORHOOD_KEY, label, hit ? "pass" : "fail", area);
+  }
   for (const commute of c.commutes ?? []) {
     fromFact(commuteKey(commute), `Within ${commute.max_minutes} min ${TRIPS[commute.by]} of ${commute.to.split(",")[0]}`);
   }

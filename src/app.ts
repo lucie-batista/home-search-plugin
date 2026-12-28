@@ -3,6 +3,7 @@ import { commuteCheck } from "./checks/commute";
 import { findPlace } from "./checks/find-place";
 import { floodCheck } from "./checks/flood";
 import { isBlankMap, openData } from "./checks/http";
+import { neighborhoodCheck } from "./checks/neighborhood";
 import { placesCheck } from "./checks/places";
 import { housingFeed } from "./providers/housingfeed";
 import { rentCast } from "./providers/rentcast";
@@ -102,7 +103,7 @@ export async function handle(
           ? [rentCast(secrets.RENTCAST_API_KEY, () => storage.reserveRentCast(), cached, fetchFn)]
           : []),
       ],
-      checks: [commuteCheck(maps), placesCheck(maps), floodCheck(maps)],
+      checks: [neighborhoodCheck(maps), commuteCheck(maps), placesCheck(maps), floodCheck(maps)],
       findPlace: (address) => findPlace(maps, address),
       photoUrl: async (url) => {
         // Mixed with the access code so an id cannot be worked out from a photo's address.

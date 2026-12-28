@@ -21,7 +21,7 @@ Rentals and sales share one pipeline. They differ only in the listing source que
 |---|---|---|
 | Price, beds, baths, size, type | Listing source | Both |
 | Days listed | Listing source. For HousingFeed, when it first saw the listing | Both |
-| Neighborhood | HousingFeed listing | Rentals |
+| Neighborhood | HousingFeed listing, or the home's position on OpenStreetMap | Both |
 | HOA fee | RentCast listing | Sales |
 | Year built | RentCast listing | Where available |
 | Drive, bike, walk time, up to 60 minutes, no traffic | FOSSGIS Valhalla and Nominatim, on OpenStreetMap data | Both |
@@ -183,6 +183,7 @@ What this testing found, all fixed:
 | "Walking distance to the subway" passed on a commuter rail station across the water in Queens | Ask for subway and light rail separately from other trains, and name commuter rail as such |
 | "$3,495 to $6,519" passed a $3,500 limit in green | A range that goes over budget is a condition |
 | ChatGPT was told subway times cannot be checked, so it left out "30 minutes by subway". Cards then said "Meets everything you asked for" | Ask ChatGPT to send the trip anyway, so cards show it as not confirmed. Say "Passes every check", which is all the server can know |
+| "For sale in Russian Hill" showed homes all over San Francisco, because sale listings never name a neighborhood | Place each home on the map: inside the outline, or by distance from the center when there is none |
 | Homes for sale each had a gray "No photo available" box | Leave the photo out and let the text fill the card |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
