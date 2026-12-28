@@ -59,7 +59,8 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
     id: listing.id,
     mode: "rent",
     source: "HousingFeed",
-    address: listing.address.trim(),
+    // Some units arrive as "#15G_".
+    address: listing.address.trim().replace(/_+(?=,|$)/g, ""),
     city: listing.city ?? location.city,
     state: location.state,
     zip: listing.zip ?? null,

@@ -46,6 +46,10 @@ describe("HousingFeed", () => {
     expect(rentCaveat(1892, 2, "Rental building. The maintenance is excellent.")).toBeNull();
   });
 
+  test("cleans up a unit number", () => {
+    expect(fromHousingFeed({ ...listing, address: "221 Test Ave #15G_, Brooklyn, NY" }, brooklyn)?.address).toBe("221 Test Ave #15G, Brooklyn, NY");
+  });
+
   test("sends must-haves to the source", () => {
     expect(housingFeedInput(request({ mustHaves: { max_price: 2000, min_beds: 0 } }))).toMatchObject({
       state: "TX", city: "Austin", maxRent: 2000, minBeds: 0,
