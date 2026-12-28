@@ -26,9 +26,9 @@ Good requests to start with, each in a new chat:
 
 | Send this | What to look for |
 |---|---|
-| Find me a 2-bedroom to rent in Brooklyn under $3,200 that allows dogs, within a 40-minute bike ride of Union Square. Laundry would be nice. | Quotes from the listings, real bike times, and the trade-off on each card |
-| Find a 2-bed in Brooklyn under $3,200, 30 minutes from Midtown by subway. | It cannot check subway times, and says so on every card |
-| Apartment in Brooklyn under $3,500, walking distance to the subway and a supermarket. | The nearest station and store, by name and distance |
+| Apartment in Brooklyn under $3,500, walking distance to the subway and a supermarket. | The nearest station and store for each home, by name and distance |
+| I bike to Union Square every day. 2-bed in Brooklyn, 40 minutes max, up to $3,300. | Bike times, and old listings flagged and ranked lower |
+| Find me a 2-bedroom to rent in Brooklyn under $3,200 that allows dogs. Laundry would be nice. | Quotes from listings, and "Not confirmed" when a listing never mentions dogs |
 | Find me a home. | It asks what you need instead of guessing |
 
 Then press **Compare** on two cards, or paste a listing's description from any site and ask if it fits. A new search can take up to 25 seconds. A repeat is quick. The free listing allowance is small, about 55 new rental searches a month.
