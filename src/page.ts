@@ -28,7 +28,9 @@ export const page = ({ title, loading, failure, styles, script }: Page): string 
     --pass: light-dark(#176b3a, #7fd6a2); --fail: light-dark(#a32020, #ff9d9d); --unknown: light-dark(#7a5200, #f0c36a);
   }
   body { margin: 0; color: var(--text); }
-  main { padding: 24px 16px; }
+  main { padding: 0 16px; }
+  /* In ChatGPT, main's own top and bottom padding did not show. */
+  main::before, main::after { content: ""; display: block; height: 20px; }
   h1 { font-size: 1.05rem; margin: 0 0 12px; }
   h2 { font-size: 1rem; margin: 0; }
   p { margin: 4px 0 0; }
