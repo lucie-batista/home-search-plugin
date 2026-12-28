@@ -33,7 +33,7 @@ export const criteriaSchema = z.object({
   max_beds: z.number().int().nonnegative().optional(),
   min_baths: z.number().nonnegative().optional(),
   min_sqft: z.number().positive().optional(),
-  property_types: z.array(z.enum(PROPERTY_TYPES)).min(1).optional(),
+  property_types: z.array(z.enum(PROPERTY_TYPES)).min(1).optional().describe("`room` is one room in a shared home. Rooms are left out unless listed here"),
   neighborhoods: z.array(z.string().min(2).max(60)).min(1).max(10).optional()
     .describe("Any of these neighborhoods"),
   max_hoa_monthly: z.number().nonnegative().optional().describe("Homes for sale only"),

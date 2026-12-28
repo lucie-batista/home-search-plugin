@@ -28,6 +28,11 @@ describe("HousingFeed", () => {
     expect(fromHousingFeed({ ...listing, url: "https://example.com/details/1/sale/queens" }, brooklyn)).toBeNull();
   });
 
+  test("reads a per-person student listing as a room, whatever the feed calls it", () => {
+    const url = "https://www.rentcollegepads.com/city/new-york-ny/listings/1";
+    expect(fromHousingFeed({ ...listing, property_type: "house", url }, brooklyn)?.propertyType).toBe("room");
+  });
+
   test("does not trust a per-bedroom price", () => {
     const result = fromHousingFeed({ ...listing, description: "Rent is $1,300 per bedroom per month." }, brooklyn);
     expect(result).toMatchObject({ price: null, priceCaveat: expect.stringContaining("$1,300 per bedroom") });

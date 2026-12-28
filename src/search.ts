@@ -184,6 +184,19 @@ async function checkLocations(homes: Home[], request: SearchRequest, checks: Loc
 }
 
 /**
+ * A room's price is for one room, but its bedroom count is for the whole flat,
+ * so it looks like a bargain home. Rooms are left out unless asked for.
+ */
+function withoutRooms(result: ProviderResult, request: SearchRequest): ProviderResult {
+  if ([request.mustHaves, request.niceToHaves].some((c) => c.property_types?.includes("room"))) return result;
+  const homes = result.homes.filter((h) => h.propertyType !== "room");
+  const left = result.homes.length - homes.length;
+  if (!left) return result;
+  const note = `${left} listing${left === 1 ? "" : "s"} for a room in a shared home ${left === 1 ? "was" : "were"} left out.`;
+  return { ...result, homes, note: result.note ? `${result.note} ${note}` : note };
+}
+
+/**
  * Tries each source in order and stops at the first with a match. A scarce
  * source is asked only if the others had no homes at all, and asked again more
  * broadly only if it had none itself.
@@ -198,7 +211,7 @@ export async function searchHomes(
 
   const ask = async (provider: ListingProvider, query: SearchRequest): Promise<ProviderResult | null> => {
     try {
-      return await provider.search(query);
+      return withoutRooms(await provider.search(query), request);
     } catch (error) {
       console.error(provider.name, error instanceof Error ? error.message : "failed");
       notes.push(

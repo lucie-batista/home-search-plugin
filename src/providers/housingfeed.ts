@@ -38,6 +38,12 @@ function inLocation(listing: HousingFeedListing, { city, state }: Location): boo
   return inNewYork && same(listing.neighborhood_group, city);
 }
 
+/**
+ * This student site leases by the person. The feed calls some of its listings
+ * houses, with the whole home's bedrooms and the price of one bed.
+ */
+const PER_PERSON_SITE = /^https?:\/\/(www\.)?rentcollegepads\.com\//i;
+
 export function toHome(listing: HousingFeedListing, location: Location): Home | null {
   if (!listing.address || !inLocation(listing, location)) return null;
   // Some "rentals" link to a for-sale page, so nothing else about them can be trusted.
@@ -62,7 +68,7 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
     beds: listing.beds ?? null,
     baths: listing.baths ?? null,
     sqft: listing.sqft_min || null,
-    propertyType: TYPES[listing.property_type ?? ""] ?? null,
+    propertyType: PER_PERSON_SITE.test(listing.url ?? "") ? "room" : (TYPES[listing.property_type ?? ""] ?? null),
     yearBuilt: null,
     hoaMonthly: null,
     features: listing.amenities ?? [],
