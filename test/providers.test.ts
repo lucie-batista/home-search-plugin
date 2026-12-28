@@ -50,6 +50,27 @@ describe("HousingFeed", () => {
     expect(fromHousingFeed({ ...listing, address: "221 Test Ave #15G_, Brooklyn, NY" }, brooklyn)?.address).toBe("221 Test Ave #15G, Brooklyn, NY");
   });
 
+  test("drops an address repeated after the country", () => {
+    const address = (text: string) => fromHousingFeed({ ...listing, address: text }, brooklyn)?.address;
+    expect(address("1305 Test Ave, Brooklyn, NY 11236, USA, Brooklyn, NY 11236")).toBe("1305 Test Ave, Brooklyn, NY 11236");
+    expect(address("26 Test St, Brooklyn, NY 11206, USA")).toBe("26 Test St, Brooklyn, NY 11206");
+    expect(address("5 Usander St, Brooklyn, NY")).toBe("5 Usander St, Brooklyn, NY");
+  });
+
+  test.each([
+    ["a co-living site", { url: "https://sharedeasy.club/some-home/" }],
+    ["a co-living site's front page", { url: "https://outpost.me" }],
+    ["a studio of 105 sq ft", { beds: 0, sqft_min: 105 }],
+  ])("treats %s as a room", (_, changes) => {
+    expect(fromHousingFeed({ ...listing, ...changes }, brooklyn)?.propertyType).toBe("room");
+    expect(fromHousingFeed({ ...listing, sqft_min: 400 }, brooklyn)?.propertyType).not.toBe("room");
+  });
+
+  test("asks the source for its cheapest homes only when wanted", () => {
+    expect(housingFeedInput(request({ cheapestFirst: true }))).toMatchObject({ sort: "cheapest", maxItems: 50, propertyType: expect.not.arrayContaining(["room"]) });
+    expect(housingFeedInput(request())).not.toHaveProperty("sort");
+  });
+
   test("sends must-haves to the source", () => {
     expect(housingFeedInput(request({ mustHaves: { max_price: 2000, min_beds: 0 } }))).toMatchObject({
       state: "TX", city: "Austin", maxRent: 2000, minBeds: 0,

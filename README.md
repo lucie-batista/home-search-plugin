@@ -92,7 +92,7 @@ HousingFeed's free usage covers about 55 new rental searches a month, then pause
 ## Known limits
 
 - RentCast has no photos, descriptions or listing links, so homes for sale show only facts and their place on the map. Pasting the listing's description into `check_listing` fills the gap.
-- HousingFeed returns at most 30 rentals per search. Counts show "+" when there may be more.
+- The server asks HousingFeed for at most 30 rentals per search, or 50 when sorting by price. Counts show "+" when there may be more.
 - A slow search stops early and shows what it could not check as unknown.
 - The map is a still picture. Each card's Map button opens Google Maps for moving around or directions.
 - Government maps sometimes go blank for a whole county. Those checks then say unknown.

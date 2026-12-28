@@ -60,7 +60,8 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 | Rentals whose link is a for-sale page | Drop them |
 | Sales marked active and seen today, but listed a median of 753 days ago in New York | Ask for sales from the last 180 days and rentals from the last 90, and say so. Include older ones only if nothing else fits, flagged and ranked lower |
 | "Pets: small dogs" and "laundry hookup" read as a plain yes | Show the limit instead of yes; hookups alone are unknown |
-| A room at $1,129 in a shared flat listed as "2 bed" looked like the best deal in Brooklyn | Show whole homes only, and say how many rooms were left out. Treat a student site that leases per person as rooms, because the feed calls some of them houses |
+| A room at $1,129 in a shared flat listed as "2 bed" looked like the best deal in Brooklyn | Show whole homes only, and say how many rooms were left out. Treat sites that lease per person as rooms, because the feed calls some of them houses |
+| The 30 cheapest "apartments" in Brooklyn were nearly all co-living rooms, some listed as studios of 105 sq ft | Count two co-living sites, and any home under 150 sq ft, as rooms. Ask for 50 listings instead of 30 when sorting by price |
 | A quarter of Austin sales are empty land | Drop land |
 | 1 of 500 New York rentals was a two-bedroom under $3,000 | Send filters to the source instead of filtering afterwards |
 
@@ -127,7 +128,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 | Decision | Choice | Why |
 |---|---|---|
 | Missing data for a must-have | Keep the home, mark unknown, rank below passes | Hiding it loses real options |
-| Ranking | Fewest doubts (unknown must-haves, a listing old enough to be gone, or a price its own text contradicts), then nice-to-haves met, then newest | Explainable without a made-up score |
+| Ranking | Fewest doubts (unknown must-haves, a listing old enough to be gone, or a price its own text contradicts), then nice-to-haves met, then newest. "Cheap" with no figure puts price right after doubts | Explainable without a made-up score |
 | Duplicates | Normalized address, unit and bedrooms; keep the newest record | Same address with different units is not a duplicate |
 | Variety | Show one home per building, and say how many more match there | Five results should be five places to consider |
 | Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
@@ -146,7 +147,7 @@ Every criterion result has a `status` (pass, fail or unknown), the `value`, its 
 - RentCast: a hard stop at 45 requests, 10 for development and 35 for the server. Requests are counted before they are sent, so failures count as spent. The counts never reset by themselves.
 - Searches spend as few as possible: prices are rounded so similar searches share a saved answer, and answers are kept for three days.
 - Rentals use RentCast only when HousingFeed returns no homes or cannot be reached. Once HousingFeed's free usage runs out, that means every new rental search, until the 35 are spent.
-- HousingFeed: 30 listings per search, about $0.09. Answers are kept for a day. Apify pauses when the free usage runs out.
+- HousingFeed: 30 listings per search, about $0.09, or 50 for "cheapest", about $0.15. Answers are kept for a day. Apify pauses when the free usage runs out.
 - When RentCast's allowance is spent, the plugin says so instead of saying there are no homes.
 - Volunteer-run map services allow one request a second, so requests queue in the Durable Object. Map answers are kept for a day, except blank ones.
 - Most testing used New York and Austin. Other US cities work while the allowance lasts.
@@ -172,6 +173,7 @@ What this testing found, all fixed:
 | An impossible budget got no suggestion | Look at any price, then describe the closest home |
 | "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
 | In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. That removed the map, not the list, so results now also lead with the home to start with, why, and what to check. ChatGPT can still ignore this |
+| In ChatGPT, "cheap room in a shared apartment" returned a $4,796 apartment, then an offer to find shared rooms | Add `cheapest_first`, and tell ChatGPT that rooms are never shown |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 

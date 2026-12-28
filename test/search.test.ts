@@ -74,6 +74,17 @@ test("a price the listing contradicts ranks below one unanswered question", () =
   expect(matches.map((m) => m.home.id)).toEqual(["b", "a"]);
 });
 
+test("cheapest first orders by price, but not above a home with fewer doubts", () => {
+  const homes = [
+    home({ id: "mid", price: 1700, features: ["Laundry"] }), home({ id: "low", price: 1500 }),
+    home({ id: "doubtful", price: null, priceCaveat: "Per room" }),
+  ];
+  const order = (cheapestFirst: boolean) =>
+    rank(homes, request({ cheapestFirst, niceToHaves: { features: [{ label: "Laundry", terms: ["laundry"] }] } }), NOW).map((m) => m.home.id);
+  expect(order(true)).toEqual(["low", "mid", "doubtful"]);
+  expect(order(false)).toEqual(["mid", "low", "doubtful"]);
+});
+
 test("shows one home per building and counts the rest", () => {
   const homes = [1, 2, 3].map((n) => home({ id: `u${n}`, address: `10 Example St #${n}, Austin, TX` }));
   const other = home({ id: "z", address: "99 Other Rd, Austin, TX" });

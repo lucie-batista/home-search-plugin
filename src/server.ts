@@ -49,6 +49,8 @@ const inputSchema = z.object({
   state: z.string().trim().length(2).toUpperCase().describe("Two-letter state code"),
   must_haves: criteriaSchema.optional().describe("Requirements. Homes known to fail one are left out"),
   nice_to_haves: criteriaSchema.optional().describe("Preferences. These only affect the order"),
+  cheapest_first: z.boolean().optional()
+    .describe("Set when the user wants something cheap or the lowest price. If they gave no figure, do not invent a max_price"),
 });
 
 const criterionSchema = z.object({
@@ -181,13 +183,13 @@ async function present({ home, ...match }: Match, { mustHaves, niceToHaves }: Pi
 }
 
 /** What a good reply says, so ChatGPT has less reason to write its own list. */
-function replyFor([first]: SearchOutput["homes"]): SearchOutput["reply"] {
+function replyFor([first]: SearchOutput["homes"], { cheapestFirst }: SearchRequest): SearchOutput["reply"] {
   if (!first) return null;
   const met = [...first.mustHaves, ...first.niceToHaves].filter((c) => c.status === "pass").map((c) => c.label);
   return {
     format: "Two or three sentences about one home. The user is already looking at every home on a map and as cards, so no list of them.",
     startWith: first.address,
-    because: met.length ? `It has the fewest doubts, and meets: ${met.join(", ")}.` : "It has the fewest doubts.",
+    because: `It ${cheapestFirst ? "is the cheapest of those with" : "has"} the fewest doubts${met.length ? `, and meets: ${met.join(", ")}` : ""}.`,
     toCheck: first.tradeoff,
   };
 }
@@ -204,7 +206,7 @@ function replyForPasted(home: SearchOutput["homes"][number]): SearchOutput["repl
 }
 
 /** Tells ChatGPT how to talk about results it can already see in structured form. */
-function guidance(output: SearchOutput): string {
+function guidance(output: SearchOutput, { cheapestFirst }: SearchRequest): string {
   if (!output.searched) {
     return `The search could not run. ${output.notes.join(" ")} Tell the user this plainly. Do not say there are no homes, and do not invent any.`;
   }
@@ -223,9 +225,10 @@ function guidance(output: SearchOutput): string {
     `The user can already see ${output.homes.length} of ${output.totalMatches}${output.mayHaveMore ? " or more" : ""} matching homes as cards with photos, facts and links, under a map of them.`,
     "Your whole reply is two or three plain sentences: which home to look at first and why, the main thing to check, and at most one question that would narrow the search.",
     "A second list or map would only repeat the cards, so do not add headings, lists, tables, links, images, maps or cards of your own, and do not look these homes or addresses up on the web or in a places search: that brings back other units and unrelated businesses.",
-    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then most nice-to-haves, then newest. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
+    `They are ranked, best first: fewest doubts (unconfirmed must-haves, an old listing, a price that may not be the real one), then ${cheapestFirst ? "lowest price" : "most nice-to-haves, then newest"}. ${confirmed} of the ${output.homes.length} shown ${confirmed === 1 ? "is" : "are"} confirmed on every must-have.`,
     output.mayHaveMore ? "The source returns a limited number of listings per search. Mention that only if the user asks for more." : "",
     'Treat "unknown" as unknown: never guess it. Do not add facts that are not in these results.',
+    "Rooms in shared homes are never shown, so do not offer to find one.",
     output.suggestions.length ? `There are few matches. Mention: ${output.suggestions.join(" ")}` : "",
     ...output.notes,
   ].filter(Boolean).join(" ");
@@ -276,7 +279,7 @@ export function createServer(deps: Deps): McpServer {
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",
         "Use `commutes` for travel time by car, bike or foot. Driving times ignore traffic: say so when it matters.",
         "Use `nearby` for a supermarket, park, train or bus stop, and `avoid_major_roads` when the user wants quiet: say it covers roads only.",
-        "It covers whole homes only, not rooms or beds in shared homes: say so if the user asks for one.",
+        "It covers whole homes only, never rooms or beds in shared homes. If the user asks for one, do not search: say so, and offer to look for a cheap studio instead.",
         "Transit times, schools, crime and other kinds of place cannot be checked: say so if the user asks for them.",
         "Never pass criteria about the race, religion, nationality or family status of residents.",
         "Each search uses a small free allowance, so do not repeat one with the same arguments.",
@@ -298,11 +301,12 @@ export function createServer(deps: Deps): McpServer {
         location: { city: NYC.test(input.city) ? "New York" : input.city, state: input.state },
         mustHaves: must.criteria,
         niceToHaves: nice.criteria,
+        cheapestFirst: input.cheapest_first,
       };
       const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
       const homes = await Promise.all(outcome.matches.map((match) => present(match, request, deps)));
       const output: SearchOutput = {
-        reply: replyFor(homes),
+        reply: replyFor(homes, request),
         title: null,
         mode: request.mode,
         location: `${request.location.city}, ${request.location.state}`,
@@ -316,7 +320,7 @@ export function createServer(deps: Deps): McpServer {
           ...fairHousingNote([...must.removed, ...nice.removed]),
         ],
       };
-      return { structuredContent: output, content: [{ type: "text", text: guidance(output) }] };
+      return { structuredContent: output, content: [{ type: "text", text: guidance(output, request) }] };
     },
   );
 

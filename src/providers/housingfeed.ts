@@ -39,13 +39,17 @@ function inLocation(listing: HousingFeedListing, { city, state }: Location): boo
 }
 
 /**
- * This student site leases by the person. The feed calls some of its listings
- * houses, with the whole home's bedrooms and the price of one bed.
+ * These sites lease by the person: student housing and co-living. The feed calls
+ * some of their listings houses or apartments, with the price of one bed.
  */
-const PER_PERSON_SITE = /^https?:\/\/(www\.)?rentcollegepads\.com\//i;
+const PER_PERSON_SITE = /^https?:\/\/(www\.)?(rentcollegepads\.com|sharedeasy\.club|outpost\.me)(\/|$)/i;
+
+/** New York's smallest legal apartment is 150 sq ft. Below that it is a bedroom. */
+const SMALLEST_HOME_SQFT = 150;
 
 const isRoom = (listing: HousingFeedListing) =>
   PER_PERSON_SITE.test(listing.url ?? "") ||
+  (!!listing.sqft_min && listing.sqft_min < SMALLEST_HOME_SQFT) ||
   isRoomRental({ features: listing.amenities ?? [], description: listing.description ?? null });
 
 export function toHome(listing: HousingFeedListing, location: Location): Home | null {
@@ -59,8 +63,8 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
     id: listing.id,
     mode: "rent",
     source: "HousingFeed",
-    // Some units arrive as "#15G_".
-    address: listing.address.trim().replace(/_+(?=,|$)/g, ""),
+    // Some units arrive as "#15G_", and some addresses repeat after the country.
+    address: listing.address.trim().replace(/_+(?=,|$)/g, "").replace(/,\s*(?:USA|США|United States)(?=,|$).*$/, ""),
     city: listing.city ?? location.city,
     state: location.state,
     zip: listing.zip ?? null,
@@ -88,8 +92,13 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
 const ENDPOINT = "https://api.apify.com/v2/acts/housingfeed~rental-listings-api/run-sync-get-dataset-items";
 /** $0.09 a search, so the free $5 covers about 55 uncached searches a month. */
 const MAX_LISTINGS = 30;
+/** The cheapest listings are mostly rooms, which are dropped, so ask for the most the free plan allows. */
+const MAX_CHEAPEST = 50;
 
-export function housingFeedInput({ location, mustHaves: m }: SearchRequest) {
+const maxListings = (request: SearchRequest) => (request.cheapestFirst ? MAX_CHEAPEST : MAX_LISTINGS);
+
+export function housingFeedInput(request: SearchRequest) {
+  const { location, mustHaves: m } = request;
   return {
     state: location.state,
     city: location.city,
@@ -99,7 +108,9 @@ export function housingFeedInput({ location, mustHaves: m }: SearchRequest) {
     ...(m.max_beds !== undefined && { maxBeds: m.max_beds }),
     // Listings straight from landlords, not ones copied from other portals.
     managerDirectOnly: true,
-    maxItems: MAX_LISTINGS,
+    maxItems: maxListings(request),
+    // Naming the types leaves out rooms, and listings with no type, which at the low end are nearly all rooms.
+    ...(request.cheapestFirst && { sort: "cheapest", propertyType: ["apartment", "house", "condo", "townhouse"] }),
   };
 }
 
@@ -125,7 +136,7 @@ export function housingFeed(token: string, cached: LoadJson, fetchFn: typeof fet
       const listings = parseRows("HousingFeed", listingSchema, data);
       return {
         homes: listings.flatMap((listing) => toHome(listing, request.location) ?? []),
-        complete: listings.length < MAX_LISTINGS,
+        complete: listings.length < maxListings(request),
       };
     },
   };

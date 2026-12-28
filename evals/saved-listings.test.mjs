@@ -66,7 +66,7 @@ async function call(name, args) {
   return JSON.parse(body.startsWith("{") ? body : body.match(/^data: (\{.*)$/m)[1]).result;
 }
 
-const texts = new Map(rentals.map((r) => [r.address?.trim().replace(/_+(?=,|$)/g, ""), [r.description ?? "", ...(r.amenities ?? [])].join("\n").replace(/\s+/g, " ")]));
+const texts = new Map(rentals.map((r) => [r.address?.trim().replace(/_+(?=,|$)/g, "").replace(/,\s*(?:USA|США|United States)(?=,|$).*$/, ""), [r.description ?? "", ...(r.amenities ?? [])].join("\n").replace(/\s+/g, " ")]));
 
 describe.skipIf(!saved)("requests on saved listings", () => {
   const shown = [];

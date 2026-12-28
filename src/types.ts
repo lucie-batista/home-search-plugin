@@ -70,6 +70,8 @@ export interface SearchRequest {
   location: Location;
   mustHaves: Criteria;
   niceToHaves: Criteria;
+  /** Order by price, for "cheap" or "cheapest" with no figure. */
+  cheapestFirst?: boolean;
   /** Also ask for listings old enough that they may be gone. */
   includeOld?: boolean;
 }
