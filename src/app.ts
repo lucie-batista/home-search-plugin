@@ -75,7 +75,8 @@ export async function handle(
     const hit = await storage.readCache(key);
     if (hit) return JSON.parse(hit);
     const value = await load();
-    await storage.writeCache(key, JSON.stringify(value));
+    // An answer that cannot be saved, for example because it is too big, is still good.
+    await storage.writeCache(key, JSON.stringify(value)).catch((error: unknown) => console.error("cache", error));
     return value;
   };
 

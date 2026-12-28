@@ -67,6 +67,19 @@ test("retries a slow government map once, but never a volunteer-run one", async 
   expect(fetchFn).toHaveBeenCalledTimes(1);
 });
 
+test("stops asking maps when time runs out", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetchFn = vi.fn(async () => Response.json({}));
+    const client = openData((_key, load) => load(), async () => true, fetchFn);
+    vi.advanceTimersByTime(41_000);
+    await expect(client.getJson("fema", "https://example.test")).rejects.toThrow("out of time");
+    expect(fetchFn).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("stops before a search uses up the Worker's requests", async () => {
   const fetchFn = vi.fn(async () => Response.json({}));
   const client = openData((_key, load) => load(), async () => true, fetchFn);

@@ -124,6 +124,14 @@ test("an unrealistic budget still learns the going rate", async () => {
   expect(source.search).toHaveBeenCalledTimes(3);
 });
 
+test("a slow search does not go on to ask more", async () => {
+  const source = provider([]);
+  let time = 0;
+  source.search = vi.fn(async () => { time += 25_000; return { homes: [], complete: true }; });
+  await searchHomes(request({ mustHaves: { max_price: 1000 } }), [source], NOW, [], () => time);
+  expect(source.search).toHaveBeenCalledTimes(1);
+});
+
 test("names the closest home when none is one change away", async () => {
   const outcome = await searchHomes(
     request({ mustHaves: { max_price: 1000, min_beds: 4 } }), [provider([home({ price: 2400, beds: 3 })])], NOW,

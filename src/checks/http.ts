@@ -6,6 +6,12 @@ const ONE_A_SECOND = new Set(["nominatim", "valhalla"]);
 /** A free Worker may make 50 outside requests per search. This leaves room for the listings. */
 export const MAX_REQUESTS = 40;
 
+/**
+ * ChatGPT gives up on a slow tool, so map requests stop this long after the
+ * search began. Whatever was not checked by then is shown as unknown.
+ */
+const TIME_LIMIT_MS = 40_000;
+
 /** Waits for this app's next turn with a service, or says no if the queue is too long. */
 export type TakeTurn = (service: string) => Promise<boolean>;
 
@@ -20,12 +26,15 @@ export interface OpenDataClient {
  */
 export function openData(cached: LoadJson, takeTurn: TakeTurn, fetchFn: typeof fetch): OpenDataClient {
   let left = MAX_REQUESTS;
+  const deadline = Date.now() + TIME_LIMIT_MS;
   async function send(service: string, url: string): Promise<unknown> {
     if (left-- <= 0) throw new Error("too many requests in one search");
+    const time = Math.min(10_000, deadline - Date.now());
+    if (time <= 0) throw new Error("out of time");
     if (ONE_A_SECOND.has(service) && !(await takeTurn(service))) throw new Error(`${service} queue is full`);
     const response = await fetchFn(url, {
       headers: { "user-agent": "home-search-demo/1.0" },
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(time),
     });
     if (!response.ok) throw new Error(`${service} HTTP ${response.status}`);
     return response.json();

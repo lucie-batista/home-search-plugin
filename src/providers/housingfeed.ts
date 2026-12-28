@@ -113,7 +113,7 @@ export function housingFeed(token: string, cached: LoadJson, fetchFn: typeof fet
           method: "POST",
           headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
           body,
-          signal: AbortSignal.timeout(45_000),
+          signal: AbortSignal.timeout(30_000),
         });
         if (!response.ok) throw new Error(`HousingFeed HTTP ${response.status}`);
         const rows: unknown = await response.json();

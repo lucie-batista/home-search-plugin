@@ -118,7 +118,7 @@ export function rentCast(
         if (!(await reserve())) throw new QuotaSpentError("RentCast allowance used");
         const response = await fetchFn(`https://api.rentcast.io/v1/${path}`, {
           headers: { "X-Api-Key": key },
-          signal: AbortSignal.timeout(30_000),
+          signal: AbortSignal.timeout(15_000),
         });
         if (response.status === 404) return [];
         if (!response.ok) throw new Error(`RentCast HTTP ${response.status}`);

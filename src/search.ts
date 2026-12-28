@@ -180,12 +180,15 @@ function describeClosest(homes: Home[], request: SearchRequest, now: Date, facts
  * Runs the location checks the request needs, starting with the most promising
  * homes. If too few of those pass a must-have, it checks the next ones.
  */
-async function checkLocations(homes: Home[], request: SearchRequest, checks: LocationCheck[], now: Date): Promise<Facts> {
+async function checkLocations(
+  homes: Home[], request: SearchRequest, checks: LocationCheck[], now: Date, slow: () => boolean,
+): Promise<Facts> {
   const facts: Facts = new Map();
   for (const criteria of [request.mustHaves, request.niceToHaves]) {
     for (const check of checks.filter((c) => c.applies(criteria))) {
       const checked = new Set<string>();
       for (let batch = 0; batch < (criteria === request.mustHaves ? check.batches : 1); batch++) {
+        if (batch && slow()) break;
         const ranked = rank(homes, request, now, facts);
         if (onePerBuilding(ranked.filter((m) => checked.has(m.home.id))).length >= MAX_RESULTS) break;
         const next = ranked.map((m) => m.home).filter((h) => !checked.has(h.id)).slice(0, check.maxHomes);
@@ -210,14 +213,19 @@ function withoutRooms(result: ProviderResult): ProviderResult {
   return { ...result, homes, note: result.note ? `${result.note} ${note}` : note };
 }
 
+/** Once a search has taken this long, it works with what it has. */
+const SLOW_MS = 20_000;
+
 /**
  * Tries each source in order and stops at the first with a match. A scarce
  * source is asked only if the others had no homes at all, and asked again more
  * broadly only if it had none itself.
  */
 export async function searchHomes(
-  request: SearchRequest, providers: ListingProvider[], now: Date, checks: LocationCheck[] = [],
+  request: SearchRequest, providers: ListingProvider[], now: Date, checks: LocationCheck[] = [], clock: () => number = Date.now,
 ): Promise<SearchOutcome> {
+  const started = clock();
+  const slow = () => clock() - started > SLOW_MS;
   const notes: string[] = [];
   const facts: Facts = new Map();
   const seen: Home[] = [];
@@ -240,7 +248,7 @@ export async function searchHomes(
   /** The outcome if these homes contain a match, judged by what the user actually asked for. */
   const outcome = async (result: ProviderResult): Promise<SearchOutcome | null> => {
     const homes = dedupe(result.homes);
-    merge(facts, await checkLocations(homes, request, checks, now));
+    merge(facts, await checkLocations(homes, request, checks, now, slow));
     const matches = rank(homes, request, now, facts);
     if (!matches.length) return null;
     const found = result.note ? [...notes, result.note] : [...notes];
@@ -272,7 +280,7 @@ export async function searchHomes(
   // going rate. A scarce source gets one try, so it takes the middle.
   const budgets = working?.scarce ? (seen.length ? [] : [2]) : [1.25, Infinity];
   for (const budget of budgets) {
-    if (!working || suggestions.length) break;
+    if (!working || suggestions.length || slow()) break;
     const wider = await ask(working, loosen(request, budget));
     // Asking more broadly also brings back older listings, and one may fit as it is.
     const found = wider && (await outcome(wider));
