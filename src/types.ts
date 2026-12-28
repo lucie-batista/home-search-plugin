@@ -90,4 +90,6 @@ export interface ListingProvider {
   name: Home["source"];
   modes: readonly Mode[];
   search(request: SearchRequest): Promise<ProviderResult>;
+  /** Set when requests are few: use it only if nothing else can answer. */
+  scarce?: boolean;
 }

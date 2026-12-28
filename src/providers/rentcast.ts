@@ -66,6 +66,9 @@ const AREAS: Record<string, { latitude: string; longitude: string; radius: strin
 /** The most one request can return. A smaller page costs the same. */
 const PAGE = 500;
 
+/** Similar budgets ask for the same page, so they share one saved answer. */
+const PRICE_STEP: Record<Mode, number> = { rent: 500, buy: 100_000 };
+
 const range = (min?: number, max?: number) => `${min ?? "*"}:${max ?? "*"}`;
 
 export function rentCastPath({ mode, location, mustHaves: m, includeOld }: SearchRequest): string {
@@ -78,9 +81,13 @@ export function rentCastPath({ mode, location, mustHaves: m, includeOld }: Searc
   // A page can fill up with sales listed years ago, hiding the ones still available.
   const maxAge = m.max_days_listed ?? (includeOld ? undefined : STALE_DAYS[mode]);
   if (maxAge !== undefined) params.set("daysOld", range(undefined, maxAge));
-  if (m.min_price !== undefined || m.max_price !== undefined) params.set("price", range(m.min_price, m.max_price));
+  if (m.min_price !== undefined || m.max_price !== undefined) {
+    const step = PRICE_STEP[mode];
+    const down = m.min_price === undefined ? undefined : Math.floor(m.min_price / step) * step;
+    const up = m.max_price === undefined ? undefined : Math.ceil(m.max_price / step) * step;
+    params.set("price", range(down, up));
+  }
   if (m.min_beds !== undefined || m.max_beds !== undefined) params.set("bedrooms", range(m.min_beds, m.max_beds));
-  if (m.min_baths !== undefined) params.set("bathrooms", range(m.min_baths));
   if (m.property_types) {
     const names = Object.entries(TYPES).filter(([, type]) => m.property_types?.includes(type)).map(([name]) => name);
     if (names.length) params.set("propertyType", names.join("|"));
@@ -103,6 +110,7 @@ export function rentCast(
 ): ListingProvider {
   return {
     name: "RentCast",
+    scarce: true,
     modes: ["rent", "buy"],
     async search(request) {
       const path = rentCastPath(request);

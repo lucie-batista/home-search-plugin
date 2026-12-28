@@ -109,6 +109,23 @@ test("checks more homes when too few of the first ones pass", async () => {
   expect(outcome.matches.map((m) => m.mustHaves[0]?.status)).toEqual(Array(5).fill("pass"));
 });
 
+describe("a scarce source", () => {
+  const scarce = (homes: Home[]) => ({ ...provider(homes), scarce: true });
+  const wanted = request({ mustHaves: { max_price: 1000, min_beds: 5 } });
+
+  test("is not asked when another source had homes, even if none matched", async () => {
+    const source = scarce([home()]);
+    await searchHomes(wanted, [provider([home()]), source], NOW);
+    expect(source.search).not.toHaveBeenCalled();
+  });
+
+  test("is asked when the other source fails, and only once if it has homes", async () => {
+    const source = scarce([home()]);
+    await searchHomes(wanted, [provider(new Error("down")), source], NOW);
+    expect(source.search).toHaveBeenCalledTimes(1);
+  });
+});
+
 test("a limit on a pass is not described as a perfect match", () => {
   const [match] = rank([home({ features: ["Pets: cats, small dogs"] })], request({ mustHaves: { pets: ["dogs"] } }), NOW);
   expect(match?.tradeoff).toBe("Fits, with a condition: small dogs only.");

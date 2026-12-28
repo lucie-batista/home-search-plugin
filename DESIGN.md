@@ -115,6 +115,7 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 ## Free-tier budget
 
 - RentCast: a hard stop at 45 requests, 10 for development and 35 for the server. Requests are counted before they are sent, so failures count as spent. The counts never reset by themselves.
+- Searches spend as few as possible: prices are rounded so similar searches share a saved answer, answers are kept for three days, and rentals use RentCast only when HousingFeed has no homes.
 - HousingFeed: 30 listings per search. Apify pauses when the free usage runs out.
 - Cache listing responses and develop against saved fixtures, so tests use no quota.
 - Demo cities are New York and Austin, chosen and cached ahead of the reviewer's visit. Other cities work while quota lasts, and the plugin says so when it runs out.

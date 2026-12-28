@@ -71,6 +71,12 @@ describe("RentCast", () => {
     expect(age({ mustHaves: { max_days_listed: 7 } })).toBe("*:7");
   });
 
+  test("similar budgets share one request", () => {
+    const path = (max_price: number) => rentCastPath(request({ mode: "buy", mustHaves: { max_price } }));
+    expect(path(475_000)).toBe(path(500_000));
+    expect(path(500_001)).not.toBe(path(500_000));
+  });
+
   test("skips a malformed listing, but not a changed format", async () => {
     const run = (rows: unknown) => rentCast("key", async () => true, async () => rows, vi.fn()).search(request({ mode: "buy" }));
     expect((await run([sale, { id: 7 }])).homes).toHaveLength(1);

@@ -183,7 +183,11 @@ async function checkLocations(homes: Home[], request: SearchRequest, checks: Loc
   return facts;
 }
 
-/** Tries each source in order and stops at the first with a match. */
+/**
+ * Tries each source in order and stops at the first with a match. A scarce
+ * source is asked only if the others had no homes at all, and asked again more
+ * broadly only if it had none itself.
+ */
 export async function searchHomes(
   request: SearchRequest, providers: ListingProvider[], now: Date, checks: LocationCheck[] = [],
 ): Promise<SearchOutcome> {
@@ -227,6 +231,7 @@ export async function searchHomes(
   };
 
   for (const provider of providers.filter((p) => p.modes.includes(request.mode))) {
+    if (provider.scarce && seen.length) continue;
     const result = await ask(provider, request);
     if (!result) continue;
     working ??= provider;
@@ -236,7 +241,7 @@ export async function searchHomes(
   }
 
   let suggestions = suggestRelaxations(dedupe(seen), request, now, facts);
-  if (!suggestions.length && working) {
+  if (!suggestions.length && working && !(working.scarce && seen.length)) {
     const wider = await ask(working, loosen(request));
     // Asking more broadly also brings back older listings, and one may fit as it is.
     const found = wider && (await outcome(wider));

@@ -1,6 +1,9 @@
 import { DurableObject } from "cloudflare:workers";
 
-const CACHE_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** RentCast answers are kept longer, because its free requests are few. */
+const cacheMs = (key: string) => (key.startsWith("rentcast:") ? 3 * DAY_MS : DAY_MS);
+const LONGEST_CACHE_MS = 3 * DAY_MS;
 
 /**
  * One object holds the request count, cached answers and photo addresses. A
@@ -27,13 +30,13 @@ export class Store extends DurableObject {
 
   readCache(key: string): string | null {
     const row = this.ctx.storage.sql
-      .exec<{ body: string }>("SELECT body FROM cache WHERE key = ? AND at > ?", key, Date.now() - CACHE_MS)
+      .exec<{ body: string }>("SELECT body FROM cache WHERE key = ? AND at > ?", key, Date.now() - cacheMs(key))
       .toArray()[0];
     return row?.body ?? null;
   }
 
   writeCache(key: string, body: string): void {
-    this.ctx.storage.sql.exec("DELETE FROM cache WHERE at <= ?", Date.now() - CACHE_MS);
+    this.ctx.storage.sql.exec("DELETE FROM cache WHERE at <= ?", Date.now() - LONGEST_CACHE_MS);
     this.ctx.storage.sql.exec("INSERT OR REPLACE INTO cache (key, body, at) VALUES (?, ?, ?)", key, body, Date.now());
   }
 
