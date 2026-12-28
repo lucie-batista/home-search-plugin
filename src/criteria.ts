@@ -1,6 +1,17 @@
 import { z } from "zod";
+import { commuteKey } from "./checks/commute";
+import type { Fact } from "./checks/check";
 import { mentions, petPolicy } from "./listing-text";
 import { type CriterionResult, type CriterionStatus, type Home, PROPERTY_TYPES } from "./types";
+
+const commuteSchema = z.object({
+  to: z.string().trim().min(3).max(120)
+    .describe("Destination with its city and state, e.g. 'Texas State Capitol, Austin, TX'. Use a landmark, workplace or street, not a home address"),
+  max_minutes: z.number().int().min(5).max(60),
+  by: z.enum(["drive", "bike", "walk", "transit"]).describe("Ask if it is unclear and matters. Transit times cannot be checked"),
+});
+
+export type Commute = z.infer<typeof commuteSchema>;
 
 export const criteriaSchema = z.object({
   min_price: z.number().nonnegative().optional().describe("Sale price, or rent per month"),
@@ -16,6 +27,7 @@ export const criteriaSchema = z.object({
   min_year_built: z.number().int().optional(),
   max_days_listed: z.number().int().positive().optional(),
   pets: z.array(z.enum(["dogs", "cats"])).min(1).optional().describe("Pets that must be allowed"),
+  commutes: z.array(commuteSchema).min(1).max(2).optional().describe("Travel time limits"),
   features: z
     .array(
       z.object({
@@ -41,7 +53,9 @@ export function daysListed(home: Home, now: Date): number | null {
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 /** Checks one home against each criterion given. */
-export function evaluate(home: Home, criteria: Criteria, now: Date): CriterionResult[] {
+export function evaluate(
+  home: Home, criteria: Criteria, now: Date, facts: Record<string, Fact> = {},
+): CriterionResult[] {
   const results: CriterionResult[] = [];
   const add = (
     key: string,
@@ -49,17 +63,17 @@ export function evaluate(home: Home, criteria: Criteria, now: Date): CriterionRe
     status: CriterionStatus,
     value: CriterionResult["value"],
     evidence: string | null = null,
-    note: string | null = null,
+    { note = null, limit = null }: { note?: string | null; limit?: string | null } = {},
   ) =>
     results.push({
-      key, label, status, value, evidence, note,
+      key, label, status, value, evidence, note, limit, display: null,
       source: status === "unknown" && !evidence && !note ? null : home.source,
       checkedAt: home.lastSeen,
     });
   /** Compares a number the source may not have given. */
   const compare = (
     key: string, label: string, actual: number | null, ok: (n: number) => boolean, note: string | null = null,
-  ) => add(key, label, actual === null ? "unknown" : ok(actual) ? "pass" : "fail", actual, null, note);
+  ) => add(key, label, actual === null ? "unknown" : ok(actual) ? "pass" : "fail", actual, null, { note });
 
   const c = criteria;
   if (c.min_price !== undefined) {
@@ -115,7 +129,23 @@ export function evaluate(home: Home, criteria: Criteria, now: Date): CriterionRe
   }
   for (const pet of c.pets ?? []) {
     const { status, evidence, limit } = petPolicy(home, pet);
-    add(`pets:${pet}`, `Allows ${pet}`, status, status === "unknown" ? null : status === "pass", evidence, limit);
+    add(`pets:${pet}`, `Allows ${pet}`, status, status === "unknown" ? null : status === "pass", evidence, { limit });
+  }
+  /** Uses what a location check found. Nothing found yet is unknown. */
+  const fromFact = (key: string, label: string) => {
+    const fact = facts[key];
+    results.push({
+      key, label, evidence: null, limit: null,
+      status: fact?.status ?? "unknown",
+      value: fact?.display ?? null,
+      display: fact?.display ?? null,
+      note: fact?.note ?? null,
+      source: fact?.source ?? null,
+      checkedAt: fact?.checkedAt ?? now.toISOString(),
+    });
+  };
+  for (const commute of c.commutes ?? []) {
+    fromFact(commuteKey(commute), `Within ${commute.max_minutes} min ${commute.by} of ${commute.to.split(",")[0]}`);
   }
   for (const { label, terms } of c.features ?? []) {
     const { status, evidence } = mentions(home, terms);

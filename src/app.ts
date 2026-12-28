@@ -1,4 +1,6 @@
 import { createMcpHandler } from "@modelcontextprotocol/server";
+import { commuteCheck } from "./checks/commute";
+import { openData } from "./checks/http";
 import { housingFeed } from "./providers/housingfeed";
 import { rentCast } from "./providers/rentcast";
 import type { LoadJson } from "./providers/rows";
@@ -15,6 +17,8 @@ export interface Storage {
   reserveRentCast(): Promise<boolean>;
   readCache(key: string): Promise<string | null>;
   writeCache(key: string, body: string): Promise<void>;
+  /** Milliseconds until this app may call the service, or null if it is too busy. */
+  takeTurn(service: string): Promise<number | null>;
   savePhoto(id: string, url: string): Promise<void>;
   photo(id: string): Promise<string | null>;
 }
@@ -73,6 +77,16 @@ export async function handle(
     return value;
   };
 
+  const maps = openData(
+    cached,
+    async (service) => {
+      const wait = await storage.takeTurn(service);
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      return wait !== null;
+    },
+    fetchFn,
+  );
+
   return createMcpHandler(() =>
     createServer({
       origin,
@@ -83,6 +97,7 @@ export async function handle(
           ? [rentCast(secrets.RENTCAST_API_KEY, () => storage.reserveRentCast(), cached, fetchFn)]
           : []),
       ],
+      checks: [commuteCheck(maps)],
       photoUrl: async (url) => {
         // Mixed with the access code so an id cannot be worked out from a photo's address.
         const id = await sha256(`${accessCode}|${url}`);

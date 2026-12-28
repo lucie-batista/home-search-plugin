@@ -106,17 +106,16 @@ export const resultsHtml = `<!doctype html>
     const criteria = [...home.mustHaves, ...home.niceToHaves.map((c) => ({ ...c, label: c.label + " (nice to have)" }))];
     if (criteria.length) {
       // Plain passes share one line. Anything with evidence or doubt gets its own.
-      const plain = criteria.filter((c) => c.status === "pass" && !c.evidence);
+      const plain = criteria.filter((c) => c.status === "pass" && !c.evidence && !c.display);
       const detailed = criteria.filter((c) => !plain.includes(c));
       if (plain.length) add(body, "p", "✓ " + plain.map((c) => c.label).join(" · "), "pass small");
       const list = add(body, "ul");
       for (const c of detailed) {
         const row = add(list, "li");
         add(row, "span", c.label);
-        const limited = c.status === "pass" && c.note;
-        add(row, "span", limited ? c.note : STATUS[c.status], limited ? "unknown" : c.status);
+        add(row, "span", c.limit || c.display || STATUS[c.status], c.limit ? "unknown" : c.status);
         if (c.evidence) add(row, "span", "Listing says: “" + c.evidence + "”", "quote");
-        if (c.note && !limited) add(row, "span", c.note, "quote");
+        if (c.note) add(row, "span", c.note, "quote");
       }
     }
     const actions = add(body, "div", "", "actions");
@@ -145,6 +144,11 @@ export const resultsHtml = `<!doctype html>
       for (const s of data.suggestions) add(list, "li", s);
     }
     for (const note of data.notes) add(root, "p", note, "small muted");
+    const usesMap = data.homes.some((h) => [...h.mustHaves, ...h.niceToHaves].some((c) => c.source === "OpenStreetMap"));
+    if (usesMap) {
+      const credit = add(root, "p", "Map data © OpenStreetMap contributors. ", "small muted");
+      openButton(credit, "Copyright", "https://www.openstreetmap.org/copyright", "OpenStreetMap copyright");
+    }
   }
 
   function applyTheme(context) {

@@ -52,6 +52,15 @@ describe("ranking", () => {
     expect(matches.map((m) => m.home.id)).toEqual(["fresh", "old"]);
   });
 
+  test("a commute that fails is dropped, and one not checked is unknown", () => {
+    const commutes = [{ to: "Office, Austin, TX", max_minutes: 20, by: "drive" as const }];
+    const key = "commute:drive:20:office, austin, tx";
+    const fact = { display: "Over 30 min", note: null, source: "OpenStreetMap", checkedAt: "" };
+    const facts = new Map([["far", { [key]: { ...fact, status: "fail" as const } }]]);
+    const matches = rank([home({ id: "far" }), home({ id: "unchecked" })], request({ mustHaves: { commutes } }), NOW, facts);
+    expect(matches.map((m) => [m.home.id, m.mustHaves[0]?.status])).toEqual([["unchecked", "unknown"]]);
+  });
+
   test("an unclear price is unknown, with the reason", () => {
     const [match] = rank([home({ price: null, priceCaveat: "$900 per bedroom" })], request({ mustHaves: { max_price: 1000 } }), NOW);
     expect(match?.mustHaves[0]).toMatchObject({ status: "unknown", note: "$900 per bedroom" });

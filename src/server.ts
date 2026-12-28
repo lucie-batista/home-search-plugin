@@ -1,5 +1,6 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import type { LocationCheck } from "./checks/check";
 import { criteriaSchema } from "./criteria";
 import { removeProtected } from "./fair-housing";
 import { resultsHtml } from "./results-ui";
@@ -7,11 +8,12 @@ import { type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v3.html";
+export const RESULTS_URI = "ui://homes/results-v4.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
 export interface Deps {
   providers: ListingProvider[];
+  checks: LocationCheck[];
   /** The server's own origin, which photos are served from. */
   origin: string;
   /** Returns an address the results page may load this home's photo from. */
@@ -34,6 +36,8 @@ const criterionSchema = z.object({
   status: z.enum(["pass", "fail", "unknown"]),
   value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
   evidence: z.string().nullable(),
+  display: z.string().nullable(),
+  limit: z.string().nullable(),
   note: z.string().nullable(),
   source: z.string().nullable(),
   checkedAt: z.string(),
@@ -158,7 +162,8 @@ export function createServer(deps: Deps): McpServer {
         "Ask first only if the location, or whether they want to rent or buy, is missing and cannot be inferred. Otherwise search straight away.",
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",
-        "Commute times, nearby places, noise and flood risk cannot be checked yet: say so if the user asks for them.",
+        "Use `commutes` for travel time by car, bike or foot. Driving times ignore traffic: say so when it matters.",
+        "Transit times, nearby places, noise and flood risk cannot be checked yet: say so if the user asks for them.",
         "Never pass criteria about the race, religion, nationality or family status of residents.",
         "Each search uses a small free allowance, so do not repeat one with the same arguments.",
       ].join(" "),
@@ -180,7 +185,7 @@ export function createServer(deps: Deps): McpServer {
         mustHaves: must.criteria,
         niceToHaves: nice.criteria,
       };
-      const outcome = await searchHomes(request, deps.providers, deps.now());
+      const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
       const removed = [...must.removed, ...nice.removed];
       const output: SearchOutput = {
         mode: request.mode,

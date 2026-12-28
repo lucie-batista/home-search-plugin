@@ -11,6 +11,10 @@ export interface CriterionResult {
   value: string | number | boolean | null;
   /** The listing's own words, when the answer came from its text. */
   evidence: string | null;
+  /** What to show instead of yes or no, such as "About 10–15 min". */
+  display: string | null;
+  /** A condition on a pass, such as "Small dogs only". */
+  limit: string | null;
   /** Our own explanation, when the answer needs one. */
   note: string | null;
   source: string | null;

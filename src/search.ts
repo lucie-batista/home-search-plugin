@@ -1,3 +1,4 @@
+import { type Facts, type LocationCheck, merge } from "./checks/check";
 import { type Criteria, daysListed, evaluate } from "./criteria";
 import { QuotaSpentError } from "./providers/rentcast";
 import { type CriterionResult, type Home, type ListingProvider, type ProviderResult, type SearchRequest, STALE_DAYS } from "./types";
@@ -86,7 +87,7 @@ function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stal
   const open = unknown.length ? `Not confirmed: ${list(unknown.map((r) => r.label))}.` : "";
   if (stale) return `Listed ${days} days ago, so confirm it is still available. ${open}`.trim();
   if (open) return `${open} Ask before you visit.`;
-  const limits = [...must, ...nice].filter((r) => r.status === "pass" && r.note).map((r) => r.note);
+  const limits = [...must, ...nice].filter((r) => r.limit).map((r) => r.limit);
   if (limits.length) return `Fits, with a condition: ${limits.join("; ").toLowerCase()}.`;
   if (missed.length) return `Meets every must-have, but not ${list(missed.map((r) => r.label))}.`;
   if (unsure.length) return `Meets every must-have. The listing does not say about ${list(unsure.map((r) => r.label))}.`;
@@ -97,11 +98,11 @@ function describeTradeoff(must: CriterionResult[], nice: CriterionResult[], stal
 const doubts = (m: Match) => count(m.mustHaves, "unknown") + Number(m.stale);
 
 /** Fewest doubts first, then nice-to-haves, then newest. */
-export function rank(homes: Home[], request: SearchRequest, now: Date): Match[] {
+export function rank(homes: Home[], request: SearchRequest, now: Date, facts: Facts = new Map()): Match[] {
   return homes
     .map((home): Match => {
-      const mustHaves = evaluate(home, request.mustHaves, now);
-      const niceToHaves = evaluate(home, request.niceToHaves, now);
+      const mustHaves = evaluate(home, request.mustHaves, now, facts.get(home.id));
+      const niceToHaves = evaluate(home, request.niceToHaves, now, facts.get(home.id));
       const days = daysListed(home, now);
       const stale = days !== null && days > STALE_DAYS[home.mode];
       return { home, mustHaves, niceToHaves, daysListed: days, stale, tradeoff: describeTradeoff(mustHaves, niceToHaves, stale, days), moreInBuilding: 0 };
@@ -121,10 +122,10 @@ const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 const homesCount = (n: number) => `${n} home${n === 1 ? "" : "s"}`;
 
 /** For homes that miss exactly one must-have, says what giving it up would gain. */
-export function suggestRelaxations(homes: Home[], request: SearchRequest, now: Date): string[] {
+export function suggestRelaxations(homes: Home[], request: SearchRequest, now: Date, facts: Facts = new Map()): string[] {
   const nearMisses = new Map<string, { result: CriterionResult; homes: Home[] }>();
   for (const home of homes) {
-    const failed = evaluate(home, request.mustHaves, now).filter((r) => r.status === "fail");
+    const failed = evaluate(home, request.mustHaves, now, facts.get(home.id)).filter((r) => r.status === "fail");
     const only = failed[0];
     if (!only || failed.length > 1) continue;
     const group = nearMisses.get(only.key) ?? { result: only, homes: [] };
@@ -160,9 +161,26 @@ function loosen(request: SearchRequest): SearchRequest {
   return { ...request, mustHaves, includeOld: true };
 }
 
+/** Runs the location checks the request needs, on the most promising homes. */
+async function checkLocations(homes: Home[], request: SearchRequest, checks: LocationCheck[], now: Date): Promise<Facts> {
+  const facts: Facts = new Map();
+  for (const criteria of [request.mustHaves, request.niceToHaves]) {
+    for (const check of checks.filter((c) => c.applies(criteria))) {
+      const candidates = check.maxHomes < homes.length
+        ? rank(homes, request, now, facts).slice(0, check.maxHomes).map((m) => m.home)
+        : homes;
+      if (candidates.length) merge(facts, await check.run(candidates, criteria, now));
+    }
+  }
+  return facts;
+}
+
 /** Tries each source in order and stops at the first with a match. */
-export async function searchHomes(request: SearchRequest, providers: ListingProvider[], now: Date): Promise<SearchOutcome> {
+export async function searchHomes(
+  request: SearchRequest, providers: ListingProvider[], now: Date, checks: LocationCheck[] = [],
+): Promise<SearchOutcome> {
   const notes: string[] = [];
+  const facts: Facts = new Map();
   const seen: Home[] = [];
   let working: ListingProvider | undefined;
 
@@ -181,15 +199,16 @@ export async function searchHomes(request: SearchRequest, providers: ListingProv
   };
 
   /** The outcome if these homes contain a match, judged by what the user actually asked for. */
-  const outcome = (result: ProviderResult): SearchOutcome | null => {
+  const outcome = async (result: ProviderResult): Promise<SearchOutcome | null> => {
     const homes = dedupe(result.homes);
-    const matches = rank(homes, request, now);
+    merge(facts, await checkLocations(homes, request, checks, now));
+    const matches = rank(homes, request, now, facts);
     if (!matches.length) return null;
     return {
       matches: onePerBuilding(matches).slice(0, MAX_RESULTS),
       totalMatches: matches.length,
       complete: result.complete,
-      suggestions: matches.length < 3 ? suggestRelaxations(homes, request, now) : [],
+      suggestions: matches.length < 3 ? suggestRelaxations(homes, request, now, facts) : [],
       notes: result.note ? [...notes, result.note] : notes,
       searched: true,
     };
@@ -200,17 +219,17 @@ export async function searchHomes(request: SearchRequest, providers: ListingProv
     if (!result) continue;
     working ??= provider;
     seen.push(...result.homes);
-    const found = outcome(result);
+    const found = await outcome(result);
     if (found) return found;
   }
 
-  let suggestions = suggestRelaxations(dedupe(seen), request, now);
+  let suggestions = suggestRelaxations(dedupe(seen), request, now, facts);
   if (!suggestions.length && working) {
     const wider = await ask(working, loosen(request));
     // Asking more broadly also brings back older listings, and one may fit as it is.
-    const found = wider && outcome(wider);
+    const found = wider && (await outcome(wider));
     if (found) return found;
-    suggestions = suggestRelaxations(dedupe(wider?.homes ?? []), request, now);
+    suggestions = suggestRelaxations(dedupe(wider?.homes ?? []), request, now, facts);
   }
   return { matches: [], totalMatches: 0, complete: true, suggestions, notes, searched: working !== undefined };
 }

@@ -19,6 +19,7 @@ beforeEach(() => {
     reserveRentCast: async () => true,
     readCache: async (key) => cache.get(key) ?? null,
     writeCache: async (key, body) => void cache.set(key, body),
+    takeTurn: async () => 0,
     savePhoto: async (id, url) => void photos.set(id, url),
     photo: async (id) => photos.get(id) ?? null,
   };

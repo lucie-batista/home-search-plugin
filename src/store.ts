@@ -37,6 +37,20 @@ export class Store extends DurableObject {
     this.ctx.storage.sql.exec("INSERT OR REPLACE INTO cache (key, body, at) VALUES (?, ?, ?)", key, body, Date.now());
   }
 
+  private nextTurn = new Map<string, number>();
+
+  /**
+   * Milliseconds to wait before calling a service that allows one request a
+   * second, or null if too many are already waiting.
+   */
+  takeTurn(service: string): number | null {
+    const now = Date.now();
+    const turn = Math.max(now, this.nextTurn.get(service) ?? 0);
+    if (turn - now > 5000) return null;
+    this.nextTurn.set(service, turn + 1100);
+    return turn - now;
+  }
+
   savePhoto(id: string, url: string): void {
     this.ctx.storage.sql.exec("INSERT OR IGNORE INTO photos (id, url) VALUES (?, ?)", id, url);
   }
