@@ -152,13 +152,28 @@ export function suggestRelaxations(homes: Home[], request: SearchRequest, now: D
     });
 }
 
-/** Sources filter on these, so near misses only appear if we ask more broadly. */
-function loosen(request: SearchRequest): SearchRequest {
+/**
+ * Sources filter on these, so near misses only appear if we ask more broadly.
+ * `budget` multiplies the price limit.
+ */
+function loosen(request: SearchRequest, budget: number): SearchRequest {
   const m = request.mustHaves;
   const mustHaves: Criteria = { ...m };
-  if (m.max_price !== undefined) mustHaves.max_price = Math.round(m.max_price * 1.25);
+  if (m.max_price !== undefined) mustHaves.max_price = budget === Infinity ? undefined : Math.round(m.max_price * budget);
   if (m.min_beds) mustHaves.min_beds = m.min_beds - 1;
   return { ...request, mustHaves, includeOld: true };
+}
+
+/** When no home is one change away, says how far off the nearest one is. */
+function describeClosest(homes: Home[], request: SearchRequest, now: Date, facts: Facts): string[] {
+  const [closest] = homes
+    .map((home) => ({ home, failed: evaluate(home, request.mustHaves, now, facts.get(home.id)).filter((r) => r.status === "fail") }))
+    .filter(({ home, failed }) => failed.length > 0 && home.price !== null)
+    .sort((a, b) => a.failed.length - b.failed.length || a.home.price! - b.home.price!);
+  if (!closest) return [];
+  const { beds, price } = closest.home;
+  const size = beds === null ? "a home" : beds === 0 ? "a studio" : `a ${beds}-bedroom`;
+  return [`The closest is ${size} at ${usd(price!)}${request.mode === "rent" ? " a month" : ""}, which misses ${list(closest.failed.map((r) => r.label))}.`];
 }
 
 /**
@@ -253,12 +268,18 @@ export async function searchHomes(
   }
 
   let suggestions = suggestRelaxations(dedupe(seen), request, now, facts);
-  if (!suggestions.length && working && !(working.scarce && seen.length)) {
-    const wider = await ask(working, loosen(request));
+  // Close misses first, then any price, so an unrealistic budget still learns the
+  // going rate. A scarce source gets one try, so it takes the middle.
+  const budgets = working?.scarce ? (seen.length ? [] : [2]) : [1.25, Infinity];
+  for (const budget of budgets) {
+    if (!working || suggestions.length) break;
+    const wider = await ask(working, loosen(request, budget));
     // Asking more broadly also brings back older listings, and one may fit as it is.
     const found = wider && (await outcome(wider));
     if (found) return found;
+    seen.push(...(wider?.homes ?? []));
     suggestions = suggestRelaxations(dedupe(wider?.homes ?? []), request, now, facts);
   }
+  if (!suggestions.length) suggestions = describeClosest(dedupe(seen), request, now, facts);
   return { matches: [], totalMatches: 0, complete: true, suggestions, notes, searched: working !== undefined };
 }

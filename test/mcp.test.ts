@@ -69,20 +69,23 @@ describe("comparing", () => {
 
   test("reuses the homes and criteria of a search, with no new request", async () => {
     fetchFn.mockImplementation(async () => Response.json([listing, other]));
-    await search({ mode: "rent", city: "Austin", state: "TX", nice_to_haves: { pets: ["dogs"] } });
+    const found = await search({ mode: "rent", city: "Austin", state: "TX", nice_to_haves: { pets: ["dogs"] } });
+    const ids = found.structuredContent.homes.map((h: { id: string }) => h.id);
+    // A later search showing the same homes must not change what these ids mean.
+    await search({ mode: "rent", city: "Austin", state: "TX" });
     fetchFn.mockClear();
-    const { structuredContent } = await compare({ home_ids: ["hf_1", "hf_2"] });
-    expect(structuredContent.homes.map((h: { id: string }) => h.id)).toEqual(["hf_1", "hf_2"]);
+    const { structuredContent } = await compare({ home_ids: ids });
+    expect(structuredContent.homes.map((h: { address: string }) => h.address)).toEqual([listing.address, other.address]);
     expect(structuredContent.rows[1]).toMatchObject({ label: "Allows dogs (nice to have)", cells: [{ text: "Yes" }, { text: "No" }] });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   test("asks for a new search rather than comparing a home it does not know", async () => {
-    await search({ mode: "rent", city: "Austin", state: "TX" });
-    const result = await compare({ home_ids: ["hf_1", "made_up"] });
+    const [{ id }] = (await search({ mode: "rent", city: "Austin", state: "TX" })).structuredContent.homes;
+    const result = await compare({ home_ids: [id, "made_up"] });
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("Run search_homes again");
-    expect((await compare({ home_ids: ["hf_1", "hf_1"] })).isError).toBe(true);
+    expect((await compare({ home_ids: [id, id] })).isError).toBe(true);
   });
 });
 

@@ -106,7 +106,11 @@ export async function handle(
         await storage.savePhoto(id, url);
         return `${origin}/photo/${id}`;
       },
-      saveHome: (saved) => storage.writeCache(`home:${saved.home.id}`, JSON.stringify(saved)),
+      saveHome: async (saved) => {
+        const id = (await sha256(JSON.stringify([saved.home.id, saved.mustHaves, saved.niceToHaves]))).slice(0, 16);
+        await storage.writeCache(`home:${id}`, JSON.stringify(saved));
+        return id;
+      },
       savedHome: async (id) => JSON.parse((await storage.readCache(`home:${id}`)) ?? "null"),
       now: () => new Date(),
     }),

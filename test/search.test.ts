@@ -116,6 +116,21 @@ test("leaves out rooms in shared homes", async () => {
   expect(outcome.notes).toEqual(["1 listing for a room in a shared home was left out."]);
 });
 
+test("an unrealistic budget still learns the going rate", async () => {
+  const source = provider([]);
+  source.search = vi.fn(async (r) => ({ homes: r.mustHaves.max_price ? [] : [home({ price: 3900 })], complete: true }));
+  const outcome = await searchHomes(request({ mustHaves: { max_price: 1000 } }), [source], NOW);
+  expect(outcome.suggestions).toEqual([expect.stringContaining("$3,900")]);
+  expect(source.search).toHaveBeenCalledTimes(3);
+});
+
+test("names the closest home when none is one change away", async () => {
+  const outcome = await searchHomes(
+    request({ mustHaves: { max_price: 1000, min_beds: 4 } }), [provider([home({ price: 2400, beds: 3 })])], NOW,
+  );
+  expect(outcome.suggestions).toEqual(['The closest is a 3-bedroom at $2,400 a month, which misses "Up to $1,000", "4+ bedrooms".']);
+});
+
 describe("a scarce source", () => {
   const scarce = (homes: Home[]) => ({ ...provider(homes), scarce: true });
   const wanted = request({ mustHaves: { max_price: 1000, min_beds: 5 } });

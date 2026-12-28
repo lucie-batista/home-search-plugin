@@ -28,8 +28,12 @@ export interface Deps {
   origin: string;
   /** Returns an address the results page may load this home's photo from. */
   photoUrl(source: string): Promise<string>;
-  /** Remembers homes that were shown, so they can be compared without another search. */
-  saveHome(saved: SavedHome): Promise<void>;
+  /**
+   * Remembers a shown home, so it can be compared without another search. The id
+   * it returns is for this home in this search, because another search showing
+   * the same home would have different criteria.
+   */
+  saveHome(saved: SavedHome): Promise<string>;
   savedHome(id: string): Promise<SavedHome | null>;
   now(): Date;
 }
@@ -142,9 +146,9 @@ function mapUrl(home: Home): string {
 const photoOf = async (home: Home, deps: Deps) =>
   home.photoUrl?.startsWith("https://") ? deps.photoUrl(home.photoUrl) : null;
 
-async function present({ home, ...match }: Match, deps: Deps): Promise<SearchOutput["homes"][number]> {
+async function present({ home, ...match }: Match, { mustHaves, niceToHaves }: SearchRequest, deps: Deps): Promise<SearchOutput["homes"][number]> {
   return {
-    id: home.id,
+    id: await deps.saveHome({ home, mustHaves, niceToHaves }),
     address: home.address,
     neighborhood: home.neighborhood,
     price: home.price,
@@ -248,15 +252,12 @@ export function createServer(deps: Deps): McpServer {
         niceToHaves: nice.criteria,
       };
       const outcome = await searchHomes(request, deps.providers, deps.now(), deps.checks);
-      await Promise.all(
-        outcome.matches.map(({ home }) => deps.saveHome({ home, mustHaves: request.mustHaves, niceToHaves: request.niceToHaves })),
-      );
       const output: SearchOutput = {
         mode: request.mode,
         location: `${request.location.city}, ${request.location.state}`,
         totalMatches: outcome.totalMatches,
         complete: outcome.complete,
-        homes: await Promise.all(outcome.matches.map((match) => present(match, deps))),
+        homes: await Promise.all(outcome.matches.map((match) => present(match, request, deps))),
         suggestions: outcome.suggestions,
         searched: outcome.searched,
         notes: [
@@ -304,8 +305,8 @@ export function createServer(deps: Deps): McpServer {
       const output: z.infer<typeof compareOutput> = {
         mode,
         homes: await Promise.all(
-          homes.map(async (home) => ({
-            id: home.id,
+          homes.map(async (home, i) => ({
+            id: ids[i]!,
             address: home.address,
             photoUrl: await photoOf(home, deps),
             listingUrl: httpUrl(home.listingUrl),
