@@ -190,6 +190,5 @@ What this testing found, all fixed:
 ## Left to do
 
 1. Send the other 11 requests in ChatGPT and fix what they show.
-2. Record the demo video.
 
 Before a public launch: a listing licence that allows public display, sign-in, and photos and descriptions for homes for sale.
