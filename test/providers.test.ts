@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { rentCaveat } from "../src/listing-text";
-import { type HousingFeedListing, housingFeedInput, toHome as fromHousingFeed } from "../src/providers/housingfeed";
+import { type HousingFeedListing, housingFeedInput, toHome as fromHousingFeed, withoutLogos } from "../src/providers/housingfeed";
 import { QuotaSpentError, rentCast, rentCastPath, toHome as fromRentCast } from "../src/providers/rentcast";
 import { request } from "./homes";
 
@@ -69,6 +69,15 @@ describe("HousingFeed", () => {
   test("asks the source for its cheapest homes only when wanted", () => {
     expect(housingFeedInput(request({ cheapestFirst: true }))).toMatchObject({ sort: "cheapest", maxItems: 50, propertyType: expect.not.arrayContaining(["room"]) });
     expect(housingFeedInput(request())).not.toHaveProperty("sort");
+  });
+
+  test("does not pass off a landlord's logo as a photo", () => {
+    const at = (address: string, image: string, images: string[] = []) => ({ ...listing, address, image, images });
+    const photos = withoutLogos([
+      at("130 New York Avenue Apt 5", "logo"), at("1180 Bushwick Avenue Apt 3B", "logo", ["kitchen"]),
+      at("1804 W Rundberg Ln, A-111", "pool"), at("1806 W Rundberg Ln, B-219", "pool"),
+    ]).map((l) => l.image);
+    expect(photos).toEqual([undefined, "kitchen", "pool", "pool"]);
   });
 
   test("sends must-haves to the source", () => {

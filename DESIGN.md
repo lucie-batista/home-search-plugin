@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. The comparison, a pasted listing, and the drive time and flood checks have been used there too. Most of the 22 test requests have not. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The search, cards and map have been used in ChatGPT on a phone and a computer. So have the comparison, a pasted listing, drive and bike times, flood risk, cheapest first and an impossible budget. The rest of the 22 test requests have not. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -175,6 +175,7 @@ What this testing found, all fixed:
 | In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. That removed the map, not the list, so results now also lead with the home to start with, why, and what to check. ChatGPT can still ignore this |
 | In ChatGPT, "cheap room in a shared apartment" returned a $4,796 apartment, then an offer to find shared rooms | Add `cheapest_first`, and tell ChatGPT that rooms are never shown |
 | ChatGPT then used `cheapest_first` for "under $3,000", hiding better homes within the budget | Say in the option itself that a budget is not a request for the cheapest |
+| Three homes in a row showed the same picture: their landlord's logo | A picture used for homes on different streets is not a photo of either, so use the next one or say there is none |
 | In ChatGPT, a pasted listing's price showed as unclear, because ChatGPT left it out of the text it passed on | Ask for the whole text, and drop a price only if the text gives a different one |
 | FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 

@@ -90,6 +90,23 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
   };
 }
 
+/** The street without its house number, as neighboring buildings of one complex share photos. */
+const street = (address: string | null | undefined) =>
+  (address ?? "").toLowerCase().replace(/^[\d\s-]+/, "").split(/[\s,]+/).slice(0, 2).join(" ");
+
+/** Some landlords send their logo as the photo. A picture used for homes on different streets shows neither. */
+export function withoutLogos(listings: HousingFeedListing[]): HousingFeedListing[] {
+  const pictures = (l: HousingFeedListing) => [...new Set([l.image, ...(l.images ?? [])].filter((url): url is string => !!url))];
+  const streets = new Map<string, Set<string>>();
+  for (const listing of listings) {
+    for (const url of pictures(listing)) streets.set(url, (streets.get(url) ?? new Set()).add(street(listing.address)));
+  }
+  return listings.map((listing) => {
+    const [image, ...images] = pictures(listing).filter((url) => streets.get(url)!.size === 1);
+    return { ...listing, image, images };
+  });
+}
+
 const ENDPOINT = "https://api.apify.com/v2/acts/housingfeed~rental-listings-api/run-sync-get-dataset-items";
 /** $0.09 a search, so the free $5 covers about 55 uncached searches a month. */
 const MAX_LISTINGS = 30;
@@ -136,7 +153,7 @@ export function housingFeed(token: string, cached: LoadJson, fetchFn: typeof fet
       });
       const listings = parseRows("HousingFeed", listingSchema, data);
       return {
-        homes: listings.flatMap((listing) => toHome(listing, request.location) ?? []),
+        homes: withoutLogos(listings).flatMap((listing) => toHome(listing, request.location) ?? []),
         complete: listings.length < maxListings(request),
       };
     },
