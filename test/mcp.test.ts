@@ -125,6 +125,13 @@ describe("comparing", () => {
   });
 });
 
+test("a page still opens by the address an earlier version gave it", async () => {
+  const uri = "ui://homes/results-v8.html";
+  const { contents } = await rpc("resources/read", { uri });
+  expect(contents[0]).toMatchObject({ uri, mimeType: "text/html;profile=mcp-app" });
+  expect(contents[0].text).toContain("<!doctype html>");
+});
+
 test("a search returns checked homes with evidence", async () => {
   const result = await search({ mode: "rent", city: "Austin", state: "tx", must_haves: { max_price: 2000, pets: ["dogs"] } });
   expect(result.structuredContent.homes[0]).toMatchObject({

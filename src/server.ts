@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/server";
+import { McpServer, ResourceTemplate } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import type { LocationCheck } from "./checks/check";
 import { compareHomes, MAX_COMPARED } from "./compare";
@@ -215,17 +215,22 @@ const failed = (text: string) => ({ isError: true, content: [{ type: "text" as c
 export function createServer(deps: Deps): McpServer {
   const server = new McpServer({ name: "home-search", version: "0.2.0" });
 
-  const addPage = (name: string, title: string, uri: string, text: string, shows: string, images: string[] = []) =>
-    server.registerResource(name, uri, { title, mimeType: UI_MIME_TYPE }, async () => ({
+  const addPage = (name: string, title: string, uri: string, text: string, shows: string, images: string[] = []) => {
+    const about = { title, mimeType: UI_MIME_TYPE };
+    const read = async ({ href }: URL) => ({
       contents: [
         {
-          uri,
+          uri: href,
           mimeType: UI_MIME_TYPE,
           text,
           _meta: { ui: { prefersBorder: true, csp: { connectDomains: [], resourceDomains: [deps.origin, ...images] } }, "openai/widgetDescription": shows },
         },
       ],
-    }));
+    });
+    server.registerResource(name, uri, about, read);
+    // Until the user refreshes the plugin, ChatGPT asks for the version it first saw.
+    server.registerResource(`${name}-earlier`, new ResourceTemplate(uri.replace(/v\d+/, "v{version}"), { list: undefined }), about, read);
+  };
   addPage("search-results", "Home search results", RESULTS_URI, resultsHtml,
     "Shows every home in the result: a map with numbered pins, then a card for each with its photo, price, address, how it meets each criterion, and links. Nothing here needs repeating in the reply.", [MAP_ORIGIN]);
   addPage("comparison", "Home comparison", COMPARE_URI, compareHtml,
