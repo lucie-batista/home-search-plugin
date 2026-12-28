@@ -50,8 +50,9 @@ const PLACES: Record<Nearby["place"], Layer & { source: string }> = {
 
 /**
  * Classes 1 and 2 are interstates and freeways, and 3 is main city roads,
- * unless they carry little traffic. The count adds busy streets of a lower class. The Census road map was tried
- * first, but it calls streets such as Atlantic Avenue in Brooklyn "local".
+ * unless they carry little traffic. The count adds busy streets of a lower class.
+ * The Census road map was tried first, but it calls streets such as Atlantic
+ * Avenue in Brooklyn "local".
  */
 const ROADS: Layer = {
   url: "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/HPMS_National_Current/FeatureServer/0",

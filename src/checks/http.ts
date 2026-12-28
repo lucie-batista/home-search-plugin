@@ -20,17 +20,26 @@ export interface OpenDataClient {
  */
 export function openData(cached: LoadJson, takeTurn: TakeTurn, fetchFn: typeof fetch): OpenDataClient {
   let left = MAX_REQUESTS;
+  async function send(service: string, url: string): Promise<unknown> {
+    if (left-- <= 0) throw new Error("too many requests in one search");
+    if (ONE_A_SECOND.has(service) && !(await takeTurn(service))) throw new Error(`${service} queue is full`);
+    const response = await fetchFn(url, {
+      headers: { "user-agent": "home-search-demo/1.0" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) throw new Error(`${service} HTTP ${response.status}`);
+    return response.json();
+  }
+
   return {
     getJson: (service, url) =>
-      cached(url, async () => {
-        if (left-- <= 0) throw new Error("too many requests in one search");
-        if (ONE_A_SECOND.has(service) && !(await takeTurn(service))) throw new Error(`${service} queue is full`);
-        const response = await fetchFn(url, {
-          headers: { "user-agent": "home-search-demo/1.0" },
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!response.ok) throw new Error(`${service} HTTP ${response.status}`);
-        return response.json();
-      }),
+      cached(url, () =>
+        send(service, url).catch((error: unknown) => {
+          // Government servers are sometimes slow once and fast the next time.
+          // Volunteer-run ones are not asked twice.
+          if (ONE_A_SECOND.has(service)) throw error;
+          return send(service, url);
+        }),
+      ),
   };
 }

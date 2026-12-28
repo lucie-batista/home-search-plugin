@@ -58,6 +58,15 @@ test("flags a home beside a major road", async () => {
   expect(await near(road(1, 40.002))).toMatchObject({ status: "fail", display: "Highway about 750 ft away" });
 });
 
+test("retries a slow government map once, but never a volunteer-run one", async () => {
+  const fetchFn = vi.fn(async () => Response.json({ ok: true })).mockRejectedValueOnce(new Error("timeout"));
+  const client = openData((_key, load) => load(), async () => true, fetchFn);
+  expect(await client.getJson("fema", "https://example.test")).toEqual({ ok: true });
+  fetchFn.mockClear().mockRejectedValueOnce(new Error("timeout"));
+  await expect(client.getJson("valhalla", "https://example.test")).rejects.toThrow("timeout");
+  expect(fetchFn).toHaveBeenCalledTimes(1);
+});
+
 test("stops before a search uses up the Worker's requests", async () => {
   const fetchFn = vi.fn(async () => Response.json({}));
   const client = openData((_key, load) => load(), async () => true, fetchFn);
