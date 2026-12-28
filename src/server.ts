@@ -12,7 +12,7 @@ import { checkHome, type Match, searchHomes } from "./search";
 import type { Home, ListingProvider, SearchRequest } from "./types";
 
 // ChatGPT may cache a UI resource by URI, so change the version when the UI changes.
-export const RESULTS_URI = "ui://homes/results-v13.html";
+export const RESULTS_URI = "ui://homes/results-v14.html";
 export const COMPARE_URI = "ui://homes/compare-v6.html";
 const UI_MIME_TYPE = "text/html;profile=mcp-app";
 
@@ -292,7 +292,7 @@ export function createServer(deps: Deps): McpServer {
         "Put firm requirements in must_haves and softer wishes in nice_to_haves. Leave out anything the user did not ask for.",
         "Use `features` for any wish that has no field of its own, with the phrases a listing would use.",
         "Use `commutes` for travel time by car, bike or foot. Driving times ignore traffic: say so when it matters.",
-        "Use `nearby` for a supermarket, park, train or bus stop, and `avoid_major_roads` when the user wants quiet: say it covers roads only.",
+        "Use `nearby` for a supermarket, park, subway, train or bus stop, and say distances are straight lines, which can cross water, and `avoid_major_roads` when the user wants quiet: say it covers roads only.",
         "It covers whole homes only, never rooms or beds in shared homes. If the user asks for one, do not search: say so, and offer to look for a cheap studio instead.",
         "Transit times, schools, crime and other kinds of place cannot be checked: say so if the user asks for them.",
         "Never pass criteria about the race, religion, nationality or family status of residents.",

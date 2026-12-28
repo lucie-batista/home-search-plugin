@@ -86,6 +86,13 @@ test("moderate flood risk ranks below low risk, and the card says so", () => {
   ]);
 });
 
+test("a price range that goes over budget is a condition, not a plain yes", () => {
+  const range = home({ price: 3495, priceMax: 6519 });
+  const [match] = rank([range], request({ mustHaves: { max_price: 3500 } }), NOW);
+  expect(match).toMatchObject({ tradeoff: "Fits, with a condition: priced up to $6,519.", mustHaves: [{ status: "pass", limit: "Priced up to $6,519" }] });
+  expect(rank([range], request({ mustHaves: { max_price: 7000 } }), NOW)[0]?.mustHaves[0]?.limit).toBeNull();
+});
+
 test("a price the listing contradicts ranks below one unanswered question", () => {
   const doubtful = home({ id: "a", price: null, priceCaveat: "May be a fee", features: ["Pets: dogs"] });
   const matches = rank([doubtful, home({ id: "b" })], request({ mustHaves: { max_price: 2000, pets: ["dogs"] } }), NOW);

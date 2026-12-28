@@ -16,7 +16,8 @@ const commuteSchema = z.object({
 export type Commute = z.infer<typeof commuteSchema>;
 
 const nearbySchema = z.object({
-  place: z.enum(["grocery", "park", "train", "bus"]).describe("`train` includes subway and light rail"),
+  place: z.enum(["grocery", "park", "subway", "train", "bus"])
+    .describe("`subway` is subway or light rail. `train` is any rail, including commuter lines, so use it only if any train will do"),
   max_miles: z.number().min(0.1).max(2).default(0.5).describe("Straight-line distance. A 10-minute walk is about 0.5"),
 });
 
@@ -25,7 +26,7 @@ export type Nearby = z.infer<typeof nearbySchema>;
 const TRIPS: Record<Commute["by"], string> = { drive: "drive", bike: "bike ride", walk: "walk", transit: "transit ride" };
 
 const PLACE_LABELS: Record<Nearby["place"], string> = {
-  grocery: "Supermarket", park: "Park", train: "Train station", bus: "Bus stop",
+  grocery: "Supermarket", park: "Park", subway: "Subway or light rail", train: "Train station", bus: "Bus stop",
 };
 
 export const criteriaSchema = z.object({
@@ -105,7 +106,10 @@ export function evaluate(
     const max = c.max_price;
     // Even the price of one room can be over budget, and then the home certainly is.
     const price = home.price ?? (home.priceFloor && home.priceFloor > max ? home.priceFloor : null);
-    compare("max_price", `Up to ${usd(max)}`, price, (n) => n <= max, home.priceCaveat);
+    const over = price !== null && price <= max && home.priceMax !== null && home.priceMax > max;
+    add("max_price", `Up to ${usd(max)}`, price === null ? "unknown" : price <= max ? "pass" : "fail", price, null, over
+      ? { limit: `Priced up to ${usd(home.priceMax!)}`, note: "The listing gives a price range, so confirm what this home costs." }
+      : { note: home.priceCaveat });
   }
   if (c.min_beds !== undefined) {
     const min = c.min_beds;

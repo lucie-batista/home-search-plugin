@@ -36,10 +36,16 @@ const PLACES: Record<Nearby["place"], Layer & { source: string }> = {
     fields: ["Unit_Nm"],
     source: "USGS parks map",
   },
+  subway: {
+    url: "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0",
+    where: "stop_type IN ('0','1')",
+    fields: ["stop_name"],
+    source: "US DOT transit map",
+  },
   train: {
     url: "https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Transit_Map_Stops/FeatureServer/0",
     where: "stop_type IN ('0','1','2')",
-    fields: ["stop_name"],
+    fields: ["stop_name", "stop_type"],
     source: "US DOT transit map",
   },
   bus: {
@@ -171,7 +177,9 @@ async function answer(
 export function judgeNearby(home: Home, found: Found, { place, max_miles }: Nearby): Answer {
   const best = nearest(home, found.places);
   if (best && best.meters <= max_miles * METERS_PER_MILE) {
-    return { status: "pass", display: miles(best.meters), note: `${best.place.name ? `To ${best.place.name}, in` : "In"} a straight line` };
+    // Type 2 is any train that is not a subway or light rail.
+    const kind = String(best.place.attributes.stop_type) === "2" ? " (commuter or regional rail)" : "";
+    return { status: "pass", display: miles(best.meters), note: `${best.place.name ? `To ${best.place.name}${kind}, in` : "In"} a straight line` };
   }
   // Nothing near any home more likely means missing data than an empty city.
   if (!found.places.length || !found.complete) return unknown(`Not enough ${place} data here to say.`);

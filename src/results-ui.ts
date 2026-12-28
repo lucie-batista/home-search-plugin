@@ -105,7 +105,7 @@ export const resultsHtml = page({
     const criteria = [...home.mustHaves, ...home.niceToHaves.map((c) => ({ ...c, label: c.label + " (nice to have)" }))];
     if (criteria.length) {
       // Plain passes share one line. Anything with evidence or doubt gets its own.
-      const plain = criteria.filter((c) => c.status === "pass" && !c.evidence && !c.display);
+      const plain = criteria.filter((c) => c.status === "pass" && !c.evidence && !c.display && !c.limit);
       const detailed = criteria.filter((c) => !plain.includes(c));
       if (plain.length) {
         const chips = add(body, "div", "", "chips");

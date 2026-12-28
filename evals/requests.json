@@ -130,7 +130,7 @@
         "max_price": 3500,
         "nearby": [
           {
-            "place": "train",
+            "place": "subway",
             "max_miles": 0.5
           },
           {
@@ -325,7 +325,7 @@
       "nice_to_haves": {
         "nearby": [
           {
-            "place": "train",
+            "place": "subway",
             "max_miles": 0.5
           }
         ]

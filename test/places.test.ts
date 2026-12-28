@@ -111,3 +111,17 @@ test("stops before a search uses up the Worker's requests", async () => {
   await expect(client.getJson("fema", "https://example.test/last")).rejects.toThrow("too many requests");
   expect(fetchFn).toHaveBeenCalledTimes(MAX_REQUESTS);
 });
+
+test("asks for subways apart from other trains, and names a commuter rail station as one", async () => {
+  const asked: string[] = [];
+  const check = placesCheck({
+    getJson: async (_service: string, url: string) => {
+      asked.push(new URL(url).searchParams.get("where")!);
+      return { features: [{ attributes: { stop_name: "Long Island City", stop_type: "2" }, geometry: { x: -97.74, y: 30.27 } }] };
+    },
+  });
+  const near = (place: "subway" | "train") => ({ place, max_miles: 0.5 });
+  const facts = await check.run([home({ id: "a", lat: 30.27, lng: -97.74 })], { nearby: [near("subway"), near("train")] }, NOW);
+  expect(asked).toEqual(["stop_type IN ('0','1')", "stop_type IN ('0','1','2')"]);
+  expect(facts.get("a")?.["near:train:0.5"]?.note).toBe("To Long Island City (commuter or regional rail), in a straight line");
+});
