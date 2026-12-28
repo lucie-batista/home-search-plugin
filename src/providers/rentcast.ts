@@ -43,6 +43,7 @@ export function toHome(listing: RentCastListing, mode: Mode): Home | null {
     price: priceCaveat ? null : listing.price || null,
     priceMax: null,
     priceCaveat,
+    priceFloor: priceCaveat ? listing.price : null,
     beds: listing.bedrooms ?? null,
     baths: listing.bathrooms ?? null,
     sqft: listing.squareFootage || null,

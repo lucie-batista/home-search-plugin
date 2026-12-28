@@ -73,7 +73,7 @@ export function pastedHome(p: Pasted, place: { lat: number; lon: number } | null
       id: `pasted:${crypto.randomUUID()}`, mode: p.mode, source: "Text you pasted",
       address: p.address ?? "Listing you pasted", city: "", state: "", zip: null, neighborhood: null,
       lat: place?.lat ?? null, lng: place?.lon ?? null,
-      price: caveat ? null : price, priceMax: null, priceCaveat: caveat,
+      price: caveat ? null : price, priceMax: null, priceCaveat: caveat, priceFloor: caveat ? price : null,
       beds, baths: p.baths ?? null, sqft, propertyType: p.property_type ?? null, yearBuilt, hoaMonthly,
       features: [], description: p.text, photoUrl: null, listingUrl: null, listedDate: null, lastSeen: now.toISOString(),
     },

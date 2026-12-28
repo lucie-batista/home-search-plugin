@@ -46,6 +46,8 @@ export interface Home {
   priceMax: number | null;
   /** Why the advertised price could not be trusted. */
   priceCaveat: string | null;
+  /** The advertised figure behind a caveat. The whole home costs at least this. */
+  priceFloor?: number | null;
   beds: number | null;
   baths: number | null;
   sqft: number | null;

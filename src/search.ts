@@ -154,6 +154,8 @@ export function suggestRelaxations(homes: Home[], request: SearchRequest, now: D
     const failed = evaluate(home, request.mustHaves, now, facts.get(home.id)).filter((r) => r.status === "fail");
     const only = failed[0];
     if (!only || failed.length > 1) continue;
+    // With no real price, there is no budget to suggest.
+    if (only.key === "max_price" && home.price === null) continue;
     const group = nearMisses.get(only.key) ?? { result: only, homes: [] };
     group.homes.push(home);
     nearMisses.set(only.key, group);

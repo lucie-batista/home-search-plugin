@@ -74,6 +74,7 @@ export function toHome(listing: HousingFeedListing, location: Location): Home | 
     price: priceCaveat ? null : listing.rent_usd || null,
     priceMax: !priceCaveat && listing.rent_max && listing.rent_max > (listing.rent_usd ?? 0) ? listing.rent_max : null,
     priceCaveat,
+    priceFloor: priceCaveat ? listing.rent_usd : null,
     beds: listing.beds ?? null,
     baths: listing.baths ?? null,
     sqft: listing.sqft_min || null,

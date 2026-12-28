@@ -103,7 +103,9 @@ export function evaluate(
   }
   if (c.max_price !== undefined) {
     const max = c.max_price;
-    compare("max_price", `Up to ${usd(max)}`, home.price, (n) => n <= max, home.priceCaveat);
+    // Even the price of one room can be over budget, and then the home certainly is.
+    const price = home.price ?? (home.priceFloor && home.priceFloor > max ? home.priceFloor : null);
+    compare("max_price", `Up to ${usd(max)}`, price, (n) => n <= max, home.priceCaveat);
   }
   if (c.min_beds !== undefined) {
     const min = c.min_beds;

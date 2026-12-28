@@ -68,6 +68,14 @@ describe("ranking", () => {
   });
 });
 
+test("a home whose one room is over budget is over budget", () => {
+  const perRoom = home({ price: null, priceCaveat: "May be one room", priceFloor: 1450 });
+  const budget = (max_price: number) => request({ mustHaves: { max_price } });
+  expect(rank([perRoom], budget(1000), NOW)).toEqual([]);
+  expect(rank([perRoom], budget(1500), NOW)[0]?.mustHaves[0]).toMatchObject({ status: "unknown", note: "May be one room" });
+  expect(suggestRelaxations([perRoom], budget(1000), NOW)).toEqual([]);
+});
+
 test("a price the listing contradicts ranks below one unanswered question", () => {
   const doubtful = home({ id: "a", price: null, priceCaveat: "May be a fee", features: ["Pets: dogs"] });
   const matches = rank([doubtful, home({ id: "b" })], request({ mustHaves: { max_price: 2000, pets: ["dogs"] } }), NOW);

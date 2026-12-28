@@ -56,7 +56,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 | Homes in Ithaca returned for Brooklyn, with a Brooklyn zip code and coordinates | Drop homes whose own city contradicts the search |
 | "$1,300" rent that the description says is per bedroom ($2,600 in total) | Treat the price as unknown and quote the description |
 | A co-op at $1,892 whose text says "the maintenance includes all utilities". Owners pay maintenance, renters do not | Treat the price as unknown and quote the description |
-| "4 bedrooms, $1,200" in Manhattan: one room listed as the whole home | Under $450 a bedroom with 3 or more bedrooms, treat the price as unknown and say why |
+| "4 bedrooms, $1,200" in Manhattan: one room listed as the whole home | Under $450 a bedroom with 3 or more bedrooms, treat the price as unknown and say why. If even that figure is over budget, rule the home out |
 | Rentals whose link is a for-sale page | Drop them |
 | Sales marked active and seen today, but listed a median of 753 days ago in New York | Ask for sales from the last 180 days and rentals from the last 90, and say so. Include older ones only if nothing else fits, flagged and ranked lower |
 | "Pets: small dogs" and "laundry hookup" read as a plain yes | Show the limit instead of yes; hookups alone are unknown |
