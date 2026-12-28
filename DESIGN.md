@@ -170,7 +170,7 @@ What this testing found, all fixed:
 | Found | Response |
 |---|---|
 | A later search changed what an earlier comparison meant | Give each shown home an id for that search |
-| An impossible budget got no suggestion | Look at any price, then describe the closest home |
+| An impossible budget got no suggestion | Look at the cheapest homes at any price, then describe the closest one |
 | "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
 | In ChatGPT, the reply repeated every card, added its own map that labeled a home "Occupational therapist", and said the five shown were not necessarily the best | Tell ChatGPT what the page already shows, that homes are ranked, and why a second list or map misleads. That removed the map, not the list, so results now also lead with the home to start with, why, and what to check. ChatGPT can still ignore this |
 | In ChatGPT, "cheap room in a shared apartment" returned a $4,796 apartment, then an offer to find shared rooms | Add `cheapest_first`, and tell ChatGPT that rooms are never shown |

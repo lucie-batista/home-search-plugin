@@ -189,7 +189,8 @@ function loosen(request: SearchRequest, budget: number): SearchRequest {
   const mustHaves: Criteria = { ...m };
   if (m.max_price !== undefined) mustHaves.max_price = budget === Infinity ? undefined : Math.round(m.max_price * budget);
   if (m.min_beds) mustHaves.min_beds = m.min_beds - 1;
-  return { ...request, mustHaves, includeOld: true };
+  // At any price, the cheapest homes show the smallest raise that helps.
+  return { ...request, mustHaves, includeOld: true, cheapestFirst: request.cheapestFirst || budget === Infinity };
 }
 
 /** When no home is one change away, says how far off the nearest one is. */

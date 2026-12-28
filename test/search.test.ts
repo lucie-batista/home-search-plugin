@@ -143,7 +143,7 @@ test("leaves out rooms in shared homes", async () => {
 
 test("an unrealistic budget still learns the going rate", async () => {
   const source = provider([]);
-  source.search = vi.fn(async (r) => ({ homes: r.mustHaves.max_price ? [] : [home({ price: 3900 })], complete: true }));
+  source.search = vi.fn(async (r) => ({ homes: r.mustHaves.max_price || !r.cheapestFirst ? [] : [home({ price: 3900 })], complete: true }));
   const outcome = await searchHomes(request({ mustHaves: { max_price: 1000 } }), [source], NOW);
   expect(outcome.suggestions).toEqual([expect.stringContaining("$3,900")]);
   expect(source.search).toHaveBeenCalledTimes(3);
