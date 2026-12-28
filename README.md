@@ -1,0 +1,96 @@
+# Home search for ChatGPT
+
+A ChatGPT plugin that finds US homes to rent or buy from a plain-language request, checks each home against what you asked for, and shows the evidence.
+
+> Find me a 2-bedroom to rent in Brooklyn under $3,200 that allows dogs, within a 40-minute bike ride of Union Square. Laundry would be nice.
+
+Listing sites filter on price and bedrooms. People choose homes on things those filters miss: the commute, the dog, the noisy street. So for every requirement, each home gets one of three answers:
+
+- **Yes**, with a quote from the listing or a measured distance. Conditions are shown, such as "Small dogs only".
+- **No**, and the home is left out if it was a must-have.
+- **Unknown**, when nobody says. Unknown is never presented as a yes, and never hides a home.
+
+## What it can check
+
+| You ask about | How it is checked |
+|---|---|
+| Price, bedrooms, bathrooms, size, type, year built, HOA fee | Listing facts |
+| Dogs and cats, including size and breed limits | The listing's own words |
+| Anything else a listing might mention: balcony, elevator, parking | Phrases ChatGPT chooses, searched for in the listing and quoted |
+| Commute by car, bike or foot, up to 60 minutes | OpenStreetMap routing, without traffic |
+| Near a supermarket, park, train or bus stop | USDA, USGS and US DOT maps, in a straight line |
+| Away from busy roads | US DOT traffic counts |
+| Outside high-risk flood zones | FEMA flood map |
+
+It does not check transit times, schools or crime, and says so. It does not search on who lives in an area, under fair housing rules. It shows whole homes only, never rooms in shared homes.
+
+## Two tools
+
+- **`search_homes`** shows up to five homes as cards, best first, each with its main trade-off. If nothing fits, it says which requirement to relax and what that gains.
+- **`compare_homes`** puts two to four of those homes side by side. It can answer a new question about them, such as a different commute, without another search.
+
+## How it works
+
+```
+ChatGPT ── turns the request into typed arguments
+   │
+MCP server (TypeScript on Cloudflare Workers)
+   ├─ listings   HousingFeed for rentals, RentCast for sales
+   ├─ clean up   drop duplicates, wrong cities, land and shared rooms
+   ├─ check      each home against each requirement, with evidence
+   ├─ locate     commute, places, roads and flood risk, best homes first
+   └─ rank       fewest unknowns, then nice-to-haves, then newest
+   │
+Cards and comparison table, shown inside ChatGPT (MCP Apps)
+```
+
+There is no language model in the server. ChatGPT already understands the request, so the server stays predictable, testable and free to run.
+
+[DESIGN.md](DESIGN.md) explains the decisions and what testing real data changed. A few examples:
+
+- The cheapest "two-bedroom" in Brooklyn was one bed in a shared room.
+- The Census road map calls Atlantic Avenue a "local" road, so homes beside it looked quiet. Traffic counts fixed that.
+- The free routing service counts every home as a request. Asking once for the whole area that can reach the destination checks them all.
+
+## Run it
+
+Needs Node 22 or later.
+
+```bash
+npm install
+npm run typecheck
+npm test
+```
+
+Tests use made-up listings and never contact a listing source.
+
+To run the server, create `.dev.vars` with your own values, then use `npm run dev`:
+
+```
+ACCESS_CODE=any-long-random-text
+APIFY_TOKEN=...
+RENTCAST_API_KEY=...
+```
+
+The server answers at `http://localhost:8787/<ACCESS_CODE>/mcp`. Every other address returns 404. A local server never calls RentCast, because only `npm run deploy` sets its request limit.
+
+To deploy, store the same three values with `npx wrangler secret put <NAME>`, run `npm run deploy`, and add `https://<your-worker>/<ACCESS_CODE>/mcp` to ChatGPT as a custom MCP server with no authentication. Treat that address like a password.
+
+## Staying free
+
+RentCast gives 50 free requests a month and then charges a card, with no stop of its own. The server counts each request before sending it and stops for good at 35, with 10 more kept for development. Answers are saved for three days, and similar budgets share one. Rentals use RentCast only when HousingFeed has no homes.
+
+## Testing real requests
+
+[evals/requests.json](evals/requests.json) holds 20 realistic requests, the arguments we expect, and what a good reply does. They include an impossible budget, an accessibility need, a request for a religious neighborhood, and two that should not trigger a search at all.
+
+- `npm run evals` runs them through the whole server on listings saved earlier, with live map services. It checks that no shown home fails a must-have, that every quote really is in the listing, and that no search is a dead end. The saved listings are licensed data, so they are not in this repository, and the command skips without them.
+- Whether ChatGPT chooses those arguments and replies well can only be checked in ChatGPT, by sending the 20 requests by hand. **That has not been done yet.**
+
+## Known limits
+
+- RentCast has no photos, descriptions or listing links, so homes for sale show facts and a map.
+- HousingFeed returns at most 30 rentals per search. Counts show "+" when there may be more.
+- Listings can be out of date. Old ones are flagged and ranked lower.
+- A shared room with no description and no room label could still appear.
+- The listing data is licensed for prototypes, so the server sits behind a private address. A launch would need a display licence and sign-in.
