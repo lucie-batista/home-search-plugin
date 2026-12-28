@@ -64,7 +64,7 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 RentCast listings have no photos, description, amenities or listing URL. For those:
 
 - Cards lead with a map and verified facts, not photos.
-- "Check this listing": the user pastes a description, ChatGPT extracts pet, parking and laundry facts, and the card labels them "from text you provided".
+- Not built: "Check this listing", where the user pastes a description and the card labels its facts "from text you provided".
 - Each card shows the listing date, so staleness is visible.
 - Transit travel time has no free source, so it is reported as unknown and we offer distance to a stop instead.
 
@@ -124,7 +124,8 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 ## Quality
 
 - Unit tests for filtering, dedupe, ranking and relaxation.
-- An eval set of about 20 natural-language requests, checking the tool arguments ChatGPT sends and the answer it gives.
+- 20 realistic requests in `evals/`. The server's half runs on saved listings with `npm run evals`. ChatGPT's half, the arguments it sends and its reply, is checked by hand and is still to do.
+- Running them found two faults: a later search changed what an earlier comparison meant, and an impossible budget got no suggestion.
 - Failure cases: provider down, quota spent, ambiguous city, zero results.
 
 ## Milestones

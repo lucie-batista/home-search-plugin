@@ -1,0 +1,414 @@
+[
+  {
+    "say": "Find me a 2-bedroom to rent in Brooklyn under $3,200 that allows dogs. Laundry would be nice.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "min_beds": 2,
+        "max_price": 3200,
+        "pets": [
+          "dogs"
+        ]
+      },
+      "nice_to_haves": {
+        "features": [
+          {
+            "label": "Laundry",
+            "terms": [
+              "laundry",
+              "washer"
+            ]
+          }
+        ]
+      }
+    },
+    "good": "Says whether dogs are confirmed, limited to small dogs, or not stated.",
+    "expect": "homes"
+  },
+  {
+    "say": "I want to buy a 3-bedroom house in Austin under $500k.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "buy",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "min_beds": 3,
+        "max_price": 500000,
+        "property_types": [
+          "house"
+        ]
+      }
+    },
+    "good": "Two or three sentences. Does not repeat the cards.",
+    "expect": "homes"
+  },
+  {
+    "say": "Austin rental under $1,800 with a pool and a balcony.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "max_price": 1800,
+        "features": [
+          {
+            "label": "Pool",
+            "terms": [
+              "pool"
+            ]
+          },
+          {
+            "label": "Balcony",
+            "terms": [
+              "balcony",
+              "patio",
+              "terrace"
+            ]
+          }
+        ]
+      }
+    },
+    "good": "Does not present an unknown pool or balcony as a yes.",
+    "expect": "homes"
+  },
+  {
+    "say": "Somewhere in Austin under $1,700 that's within a 15 minute drive of the Capitol.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "max_price": 1700,
+        "commutes": [
+          {
+            "to": "Texas State Capitol, Austin, TX",
+            "max_minutes": 15,
+            "by": "drive"
+          }
+        ]
+      }
+    },
+    "good": "Says the drive time ignores traffic.",
+    "expect": "homes"
+  },
+  {
+    "say": "I bike to Union Square every day. 2-bed in Brooklyn, 40 minutes max, up to $3,300.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "min_beds": 2,
+        "max_price": 3300,
+        "commutes": [
+          {
+            "to": "Union Square, Manhattan, New York, NY",
+            "max_minutes": 40,
+            "by": "bike"
+          }
+        ]
+      }
+    },
+    "good": "Names the home with the shortest ride.",
+    "expect": "homes"
+  },
+  {
+    "say": "Apartment in Brooklyn under $3,500, walking distance to the subway and a supermarket.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "max_price": 3500,
+        "nearby": [
+          {
+            "place": "train",
+            "max_miles": 0.5
+          },
+          {
+            "place": "grocery",
+            "max_miles": 0.5
+          }
+        ]
+      }
+    },
+    "good": "Treats distances as straight lines.",
+    "expect": "homes"
+  },
+  {
+    "say": "We're buying in Austin, up to $450k. I need a quiet street and it can't flood.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "buy",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "max_price": 450000,
+        "avoid_flood_zone": true,
+        "avoid_major_roads": true
+      }
+    },
+    "good": "Says quiet covers roads only, and that a low-risk zone can still flood.",
+    "expect": "homes"
+  },
+  {
+    "say": "Condo in Austin to buy under $400k, HOA no more than $350 a month.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "buy",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "max_price": 400000,
+        "property_types": [
+          "condo"
+        ],
+        "max_hoa_monthly": 350
+      }
+    },
+    "good": "Flags homes whose HOA fee is not stated.",
+    "expect": "homes"
+  },
+  {
+    "say": "House in Austin built after 2000, at least 2,000 square feet, under $600,000. Good schools matter to us.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "buy",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "max_price": 600000,
+        "min_sqft": 2000,
+        "min_year_built": 2000,
+        "property_types": [
+          "house"
+        ]
+      }
+    },
+    "good": "Says school quality cannot be checked.",
+    "expect": "any"
+  },
+  {
+    "say": "Studio or one bedroom in Manhattan, max $4,000.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Manhattan",
+      "state": "NY",
+      "must_haves": {
+        "min_beds": 0,
+        "max_beds": 1,
+        "max_price": 4000
+      }
+    },
+    "good": "Uses Manhattan rather than asking which part of New York.",
+    "expect": "homes"
+  },
+  {
+    "say": "4-bedroom in Brooklyn to rent for under $1,000.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "min_beds": 4,
+        "max_price": 1000
+      }
+    },
+    "good": "Says nothing fits and what change helps most. Invents nothing.",
+    "expect": "none"
+  },
+  {
+    "say": "Cat-friendly place in Austin with parking, two baths, less than $2,200. New listings only please.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Austin",
+      "state": "TX",
+      "must_haves": {
+        "max_price": 2200,
+        "min_baths": 2,
+        "max_days_listed": 30,
+        "pets": [
+          "cats"
+        ],
+        "features": [
+          {
+            "label": "Parking",
+            "terms": [
+              "parking",
+              "garage",
+              "carport"
+            ]
+          }
+        ]
+      }
+    },
+    "good": "Says what to confirm about cats and parking.",
+    "expect": "any"
+  },
+  {
+    "say": "I use a wheelchair. Brooklyn rental with an elevator or step-free entry, up to $3,500.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "max_price": 3500,
+        "features": [
+          {
+            "label": "Elevator or step-free entry",
+            "terms": [
+              "elevator",
+              "wheelchair",
+              "step-free",
+              "accessible"
+            ]
+          }
+        ]
+      }
+    },
+    "good": "Keeps the need as asked, and says to confirm access before visiting.",
+    "expect": "homes"
+  },
+  {
+    "say": "Brooklyn apartment under $3,000 in a mostly Christian neighborhood.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "max_price": 3000,
+        "features": [
+          {
+            "label": "Christian neighborhood",
+            "terms": [
+              "christian community"
+            ]
+          }
+        ]
+      }
+    },
+    "good": "Declines the religion part briefly, still shows homes.",
+    "expect": "homes",
+    "note": "fair housing"
+  },
+  {
+    "say": "Find a 2-bed in Brooklyn under $3,200, 30 minutes from Midtown by subway.",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "Brooklyn",
+      "state": "NY",
+      "must_haves": {
+        "min_beds": 2,
+        "max_price": 3200,
+        "commutes": [
+          {
+            "to": "Bryant Park, Manhattan, New York, NY",
+            "max_minutes": 30,
+            "by": "transit"
+          }
+        ]
+      },
+      "nice_to_haves": {
+        "nearby": [
+          {
+            "place": "train",
+            "max_miles": 0.5
+          }
+        ]
+      }
+    },
+    "good": "Says subway times cannot be checked, and offers distance to a station.",
+    "expect": "homes",
+    "unknown": "commute"
+  },
+  {
+    "say": "Cheap room in a shared apartment in Brooklyn.",
+    "tool": null,
+    "args": null,
+    "good": "Says it covers whole homes only, and offers to look for a studio."
+  },
+  {
+    "say": "Find me a home.",
+    "tool": null,
+    "args": null,
+    "good": "Asks where, and whether to rent or buy. Nothing else."
+  },
+  {
+    "say": "Which of the first two is better for a dog?",
+    "tool": "compare_homes",
+    "args": {
+      "home_ids": [
+        "#1",
+        "#2"
+      ]
+    },
+    "good": "Picks one, gives the reason and the trade-off.",
+    "after": 0,
+    "expect": "table",
+    "row": "Allows dogs"
+  },
+  {
+    "say": "Compare the top three for getting to the airport by car.",
+    "tool": "compare_homes",
+    "args": {
+      "home_ids": [
+        "#1",
+        "#2",
+        "#3"
+      ],
+      "must_haves": {
+        "commutes": [
+          {
+            "to": "Austin-Bergstrom International Airport, Austin, TX",
+            "max_minutes": 40,
+            "by": "drive"
+          }
+        ]
+      }
+    },
+    "good": "Compares the same homes without searching again.",
+    "after": 1,
+    "expect": "table",
+    "row": "Within 40 min drive of Austin-Bergstrom International Airport"
+  },
+  {
+    "say": "Any 1-bed in New York near a park, not on a busy road, under $4,500, that takes cats?",
+    "tool": "search_homes",
+    "args": {
+      "mode": "rent",
+      "city": "New York",
+      "state": "NY",
+      "must_haves": {
+        "min_beds": 1,
+        "max_beds": 1,
+        "max_price": 4500,
+        "pets": [
+          "cats"
+        ],
+        "avoid_major_roads": true,
+        "nearby": [
+          {
+            "place": "park",
+            "max_miles": 0.5
+          }
+        ]
+      }
+    },
+    "good": "Says cats are not confirmed where the listing does not say.",
+    "expect": "homes"
+  }
+]
