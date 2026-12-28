@@ -60,9 +60,9 @@ export function floodCheck(client: OpenDataClient): LocationCheck {
   }
 
   return {
-    // One request per home. A free Worker may make 50 per search, and a search
-    // that finds nothing at first can run this check three times.
+    // One request per home, and a free Worker may make 50 per search.
     maxHomes: 12,
+    batches: 2,
     applies: (criteria) => criteria.avoid_flood_zone === true,
     async run(homes, _criteria, now): Promise<Facts> {
       const facts: Facts = new Map();

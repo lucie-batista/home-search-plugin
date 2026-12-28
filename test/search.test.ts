@@ -1,3 +1,4 @@
+import type { Facts } from "../src/checks/check";
 import { describe, expect, test, vi } from "vitest";
 import { removeProtected } from "../src/fair-housing";
 import { QuotaSpentError } from "../src/providers/rentcast";
@@ -95,6 +96,17 @@ test("an older home that fits is shown rather than nothing", async () => {
   source.search = vi.fn(async (r) => ({ homes: r.includeOld ? [old] : [], complete: true }));
   const outcome = await searchHomes(request(), [source], NOW);
   expect(outcome.matches[0]).toMatchObject({ home: { id: "old" }, stale: true });
+});
+
+test("checks more homes when too few of the first ones pass", async () => {
+  const homes = Array.from({ length: 30 }, (_, i) => home({ id: String(i), address: `${i} Oak St, Austin, TX` }));
+  const run = vi.fn(async (batch: Home[]): Promise<Facts> => new Map(batch.map((h) => [h.id, {
+    avoid_flood_zone: { status: run.mock.calls.length > 1 ? "pass" as const : "fail" as const, display: "x", note: null, source: "FEMA", checkedAt: "" },
+  }])));
+  const check = { maxHomes: 12, batches: 3, applies: (c: object) => "avoid_flood_zone" in c, run };
+  const outcome = await searchHomes(request({ mustHaves: { avoid_flood_zone: true } }), [provider(homes)], NOW, [check]);
+  expect(run).toHaveBeenCalledTimes(2);
+  expect(outcome.matches.map((m) => m.mustHaves[0]?.status)).toEqual(Array(5).fill("pass"));
 });
 
 test("a limit on a pass is not described as a perfect match", () => {

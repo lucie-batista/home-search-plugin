@@ -101,7 +101,7 @@ export const resultsHtml = `<!doctype html>
     ].filter(Boolean);
     add(body, "p", facts.join(" · "), "muted");
     add(body, "p", home.tradeoff);
-    if (home.priceCaveat && !home.mustHaves.some((c) => c.note)) add(body, "p", home.priceCaveat, "small muted");
+    if (home.priceCaveat && !home.mustHaves.some((c) => c.note === home.priceCaveat)) add(body, "p", home.priceCaveat, "small muted");
 
     const criteria = [...home.mustHaves, ...home.niceToHaves.map((c) => ({ ...c, label: c.label + " (nice to have)" }))];
     if (criteria.length) {
@@ -144,7 +144,10 @@ export const resultsHtml = `<!doctype html>
       for (const s of data.suggestions) add(list, "li", s);
     }
     for (const note of data.notes) add(root, "p", note, "small muted");
-    const usesMap = data.homes.some((h) => [...h.mustHaves, ...h.niceToHaves].some((c) => c.source === "OpenStreetMap"));
+    const listings = new Set(data.homes.map((h) => h.source));
+    const maps = new Set(data.homes.flatMap((h) => [...h.mustHaves, ...h.niceToHaves].map((c) => c.source)).filter((s) => s && !listings.has(s)));
+    if (maps.size) add(root, "p", "Location checks use: " + [...maps].join(", ") + ".", "small muted");
+    const usesMap = maps.has("OpenStreetMap");
     if (usesMap) {
       const credit = add(root, "p", "Map data © OpenStreetMap contributors. ", "small muted");
       openButton(credit, "Copyright", "https://www.openstreetmap.org/copyright", "OpenStreetMap copyright");

@@ -1,5 +1,5 @@
 import { type Facts, type LocationCheck, merge } from "./checks/check";
-import { type Criteria, daysListed, evaluate } from "./criteria";
+import { type Criteria, NOT_CHECKED, daysListed, evaluate } from "./criteria";
 import { QuotaSpentError } from "./providers/rentcast";
 import { type CriterionResult, type Home, type ListingProvider, type ProviderResult, type SearchRequest, STALE_DAYS } from "./types";
 
@@ -161,15 +161,23 @@ function loosen(request: SearchRequest): SearchRequest {
   return { ...request, mustHaves, includeOld: true };
 }
 
-/** Runs the location checks the request needs, on the most promising homes. */
+/**
+ * Runs the location checks the request needs, starting with the most promising
+ * homes. If too few of those pass a must-have, it checks the next ones.
+ */
 async function checkLocations(homes: Home[], request: SearchRequest, checks: LocationCheck[], now: Date): Promise<Facts> {
   const facts: Facts = new Map();
   for (const criteria of [request.mustHaves, request.niceToHaves]) {
     for (const check of checks.filter((c) => c.applies(criteria))) {
-      const candidates = check.maxHomes < homes.length
-        ? rank(homes, request, now, facts).slice(0, check.maxHomes).map((m) => m.home)
-        : homes;
-      if (candidates.length) merge(facts, await check.run(candidates, criteria, now));
+      const checked = new Set<string>();
+      for (let batch = 0; batch < (criteria === request.mustHaves ? check.batches : 1); batch++) {
+        const ranked = rank(homes, request, now, facts);
+        if (onePerBuilding(ranked.filter((m) => checked.has(m.home.id))).length >= MAX_RESULTS) break;
+        const next = ranked.map((m) => m.home).filter((h) => !checked.has(h.id)).slice(0, check.maxHomes);
+        if (!next.length) break;
+        merge(facts, await check.run(next, criteria, now));
+        for (const home of next) checked.add(home.id);
+      }
     }
   }
   return facts;
@@ -204,12 +212,16 @@ export async function searchHomes(
     merge(facts, await checkLocations(homes, request, checks, now));
     const matches = rank(homes, request, now, facts);
     if (!matches.length) return null;
+    const found = result.note ? [...notes, result.note] : [...notes];
+    if (matches.some((m) => m.mustHaves.some((c) => c.note === NOT_CHECKED))) {
+      found.push("Location was checked for the most promising homes only, so the total includes homes that may not fit.");
+    }
     return {
       matches: onePerBuilding(matches).slice(0, MAX_RESULTS),
       totalMatches: matches.length,
       complete: result.complete,
       suggestions: matches.length < 3 ? suggestRelaxations(homes, request, now, facts) : [],
-      notes: result.note ? [...notes, result.note] : notes,
+      notes: found,
       searched: true,
     };
   };

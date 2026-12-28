@@ -22,9 +22,10 @@ Rentals and sales share one pipeline. They differ only in the listing source que
 | Price, beds, baths, size, type | Listing source | Both |
 | HOA fee | RentCast listing | Sales |
 | Year built, days on market | RentCast listing | Where available |
-| Drive, bike, walk time | Routing API | Both |
-| Near a park, grocery, transit stop; distance from major roads | OpenStreetMap | Both |
-| Flood zone | FEMA flood maps (verify) | Both |
+| Drive, bike, walk time, up to 60 minutes, no traffic | FOSSGIS Valhalla and Nominatim, on OpenStreetMap data | Both |
+| Near a supermarket, park, train or bus stop | USDA store list, USGS parks map, US DOT transit map | Both |
+| Away from major roads | US DOT traffic counts and road classes | Both |
+| Flood zone | FEMA flood map | Both |
 | Pets, parking, laundry, interior, condition | Listing description where we have one, otherwise unknown | Both |
 
 Out of v1: accounts, saved searches, alerts, mortgage math, school ratings.
@@ -64,7 +65,16 @@ RentCast listings have no photos, description, amenities or listing URL. For tho
 - Cards lead with a map and verified facts, not photos.
 - "Check this listing": the user pastes a description, ChatGPT extracts pet, parking and laundry facts, and the card labels them "from text you provided".
 - Each card shows the listing date, so staleness is visible.
-- Transit travel time has no chosen free source. v1 reports distance to a transit stop. **(verify options)**
+- Transit travel time has no free source, so it is reported as unknown and we offer distance to a stop instead.
+
+What testing the location sources showed:
+
+| Finding | What we do |
+|---|---|
+| The free routing service counts each home in a travel-time table as a request, one a second | Ask once for the area that can reach the destination, then test every home against it |
+| The public OpenStreetMap place search is not meant for apps, and the open alternative failed every try | Use US government datasets, which cover the country in one request per question |
+| The Census road map calls Atlantic Avenue in Brooklyn a "local" road | Use federal traffic counts instead |
+| The parks map includes street medians and a theater | Require 2 acres and drop medians |
 
 ## Architecture
 
@@ -99,7 +109,7 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 | Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
 | Access | A long random code in the URL. Without it every path is 404 | Protects the request limit and respects the data licence. A launch would use OAuth and a display licence |
 | Request limits and cache | One SQLite Durable Object | Its counter is atomic. KV is eventually consistent, so two searches could both pass the last slot |
-| Enrichment cost | Filter first, enrich the top 20 | Stays inside free rate limits |
+| Location check cost | Check the best homes first, more only if fewer than five pass, and stop at 40 requests | A free Worker may make 50 per search |
 | Fair housing | No filtering or ranking on protected traits or proxies for them | Legal and ethical requirement; offer amenity and commute criteria instead |
 
 ## Free-tier budget
@@ -108,7 +118,7 @@ Every criterion result has the shape `{status: pass | fail | unknown, value, sou
 - HousingFeed: 30 listings per search. Apify pauses when the free usage runs out.
 - Cache listing responses and develop against saved fixtures, so tests use no quota.
 - Demo cities are New York and Austin, chosen and cached ahead of the reviewer's visit. Other cities work while quota lasts, and the plugin says so when it runs out.
-- Routing and map services have their own rate limits and usage rules. **(verify)**
+- Volunteer-run map services allow one request a second, so requests queue in the Durable Object and answers are cached for a day.
 
 ## Quality
 
@@ -128,7 +138,3 @@ Each is one or more small commits.
 6. Cards, map, comparison
 7. Zero-result relaxation and error states
 8. Evals, README, demo video
-
-## Open questions
-
-- Does the free routing tier cover the commute cases we want to show?

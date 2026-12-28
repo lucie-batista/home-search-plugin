@@ -22,7 +22,12 @@ test("finds points in areas, but not in their holes", () => {
 
 test("always draws the limit the user gave", () => {
   expect(bands(20)).toEqual([10, 15, 20, 30]);
-  for (let max = 5; max <= 60; max++) expect(bands(max)).toContain(max);
+  for (let max = 5; max <= 60; max++) {
+    expect(bands(max)).toContain(max);
+    expect(bands(max)).toEqual(bands(max).toSorted((a, b) => a - b));
+    // The service rejects the whole request if any time is over an hour.
+    expect(Math.max(...bands(max))).toBeLessThanOrEqual(60);
+  }
 });
 
 test("checks every home with one routing request", async () => {

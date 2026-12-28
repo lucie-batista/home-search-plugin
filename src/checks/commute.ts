@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Commute, Criteria } from "../criteria";
 import type { Home } from "../types";
 import { type Fact, type Facts, type LocationCheck, merge, sameForAll } from "./check";
+import { inRing, type Point } from "./geometry";
 import type { OpenDataClient } from "./http";
 
 export const commuteKey = (c: Commute) => `commute:${c.by}:${c.max_minutes}:${c.to.toLowerCase()}`;
@@ -10,7 +11,6 @@ const COSTING = { drive: "auto", bike: "bicycle", walk: "pedestrian" } as const;
 
 const placesSchema = z.array(z.object({ lat: z.coerce.number(), lon: z.coerce.number(), display_name: z.string() }));
 
-type Ring = [number, number][];
 const areaSchema = z.object({
   features: z.array(
     z.object({
@@ -23,23 +23,18 @@ const areaSchema = z.object({
   ),
 });
 
-function inRing(lng: number, lat: number, ring: Ring): boolean {
-  let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const [xi, yi] = ring[i]!;
-    const [xj, yj] = ring[j]!;
-    if (yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) inside = !inside;
-  }
-  return inside;
-}
-
 /** The first ring is the outline and the rest are holes. */
-export const inPolygon = (lng: number, lat: number, [outline, ...holes]: Ring[]): boolean =>
+export const inPolygon = (lng: number, lat: number, [outline, ...holes]: Point[][]): boolean =>
   !!outline && inRing(lng, lat, outline) && !holes.some((hole) => inRing(lng, lat, hole));
+
+/** The free routing service refuses anything longer. */
+const LONGEST = 60;
+
+const toFive = (minutes: number) => Math.max(5, Math.round(minutes / 5) * 5);
 
 /** Times to draw. The limit itself is always one, and the last shows near misses. */
 export const bands = (max: number): number[] =>
-  [...new Set([Math.round(max / 2), Math.round(max * 0.75), max, Math.round(max * 1.5)])].filter((t) => t >= 3);
+  [...new Set([toFive(max / 2), toFive(max * 0.75), max, Math.min(LONGEST, toFive(max * 1.5))])];
 
 function describe(minutes: number[], reachedIn: number | undefined): string {
   if (reachedIn === undefined) return `Over ${minutes.at(-1)} min`;
@@ -85,7 +80,7 @@ export function commuteCheck(client: OpenDataClient): LocationCheck {
           .flatMap(({ geometry: g }) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates))
           .some((polygon) => inPolygon(home.lng!, home.lat!, polygon));
 
-      const note = `To ${place.display_name.split(", ").slice(0, 3).join(", ")}${commute.by === "drive" ? ", without traffic" : ""}`;
+      const note = `To ${place.display_name.split(", ").filter((part) => !/Community Board|County/.test(part)).slice(0, 3).join(", ")}${commute.by === "drive" ? ", without traffic" : ""}`;
       return new Map(
         homes.map((home): [string, Record<string, Fact>] => {
           const known = home.lat !== null && home.lng !== null;
@@ -109,6 +104,7 @@ export function commuteCheck(client: OpenDataClient): LocationCheck {
 
   return {
     maxHomes: Infinity,
+    batches: 1,
     applies: (criteria: Criteria) => !!criteria.commutes?.length,
     async run(homes, criteria, now) {
       const facts: Facts = new Map();

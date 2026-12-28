@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { commuteKey } from "./checks/commute";
 import { FLOOD_KEY } from "./checks/flood";
+import { nearbyKey, ROADS_KEY } from "./checks/places";
 import type { Fact } from "./checks/check";
 import { mentions, petPolicy } from "./listing-text";
 import { type CriterionResult, type CriterionStatus, type Home, PROPERTY_TYPES } from "./types";
@@ -13,6 +14,17 @@ const commuteSchema = z.object({
 });
 
 export type Commute = z.infer<typeof commuteSchema>;
+
+const nearbySchema = z.object({
+  place: z.enum(["grocery", "park", "train", "bus"]).describe("`train` includes subway and light rail"),
+  max_miles: z.number().min(0.1).max(2).default(0.5).describe("Straight-line distance. A 10-minute walk is about 0.5"),
+});
+
+export type Nearby = z.infer<typeof nearbySchema>;
+
+const PLACE_LABELS: Record<Nearby["place"], string> = {
+  grocery: "Supermarket", park: "Park", train: "Train station", bus: "Bus stop",
+};
 
 export const criteriaSchema = z.object({
   min_price: z.number().nonnegative().optional().describe("Sale price, or rent per month"),
@@ -29,6 +41,9 @@ export const criteriaSchema = z.object({
   max_days_listed: z.number().int().positive().optional(),
   pets: z.array(z.enum(["dogs", "cats"])).min(1).optional().describe("Pets that must be allowed"),
   commutes: z.array(commuteSchema).min(1).max(2).optional().describe("Travel time limits"),
+  nearby: z.array(nearbySchema).min(1).max(4).optional().describe("Kinds of place to be close to"),
+  avoid_major_roads: z.literal(true).optional()
+    .describe("Not beside a highway or main road. The closest check there is for 'quiet'"),
   avoid_flood_zone: z.literal(true).optional().describe("Outside FEMA's high-risk flood zones"),
   features: z
     .array(
@@ -55,6 +70,8 @@ export function daysListed(home: Home, now: Date): number | null {
 const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 /** Checks one home against each criterion given. */
+export const NOT_CHECKED = "Not checked for this home.";
+
 export function evaluate(
   home: Home, criteria: Criteria, now: Date, facts: Record<string, Fact> = {},
 ): CriterionResult[] {
@@ -141,7 +158,7 @@ export function evaluate(
       status: fact?.status ?? "unknown",
       value: fact?.display ?? null,
       display: fact?.display ?? null,
-      note: fact ? fact.note : "Not checked for this home.",
+      note: fact ? fact.note : NOT_CHECKED,
       source: fact?.source ?? null,
       checkedAt: fact?.checkedAt ?? now.toISOString(),
     });
@@ -149,6 +166,10 @@ export function evaluate(
   for (const commute of c.commutes ?? []) {
     fromFact(commuteKey(commute), `Within ${commute.max_minutes} min ${commute.by} of ${commute.to.split(",")[0]}`);
   }
+  for (const nearby of c.nearby ?? []) {
+    fromFact(nearbyKey(nearby), `${PLACE_LABELS[nearby.place]} within ${nearby.max_miles} mi`);
+  }
+  if (c.avoid_major_roads) fromFact(ROADS_KEY, "Away from major roads");
   if (c.avoid_flood_zone) fromFact(FLOOD_KEY, "Outside high-risk flood zones");
   for (const { label, terms } of c.features ?? []) {
     const { status, evidence } = mentions(home, terms);

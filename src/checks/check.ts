@@ -16,8 +16,10 @@ export type Facts = Map<string, Record<string, Fact>>;
 
 /** A check that asks an outside service about homes' locations. */
 export interface LocationCheck {
-  /** The most homes to check per search, best first, to stay within free limits. */
+  /** The most homes to check at once, best first, to stay within free limits. */
   maxHomes: number;
+  /** How many times to check more homes when too few pass. */
+  batches: number;
   applies(criteria: Criteria): boolean;
   run(homes: Home[], criteria: Criteria, now: Date): Promise<Facts>;
 }
