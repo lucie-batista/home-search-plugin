@@ -1,6 +1,6 @@
 # Home search plugin for ChatGPT: design
 
-Status: building. Items marked **(verify)** are assumptions to test before relying on them. Data findings are from tests on 2026-12-27.
+Status: built and deployed behind a private link. The basic search has been used in ChatGPT. The comparison, pasted listings, location checks and the 22 test requests have not been tried there yet. Data findings are from tests on 2026-12-27.
 
 ## Problem
 
@@ -20,15 +20,19 @@ Rentals and sales share one pipeline. They differ only in the listing source que
 | Criterion | Source | Applies to |
 |---|---|---|
 | Price, beds, baths, size, type | Listing source | Both |
+| Days listed | Listing source. For HousingFeed, when it first saw the listing | Both |
+| Neighborhood | HousingFeed listing | Rentals |
 | HOA fee | RentCast listing | Sales |
-| Year built, days on market | RentCast listing | Where available |
+| Year built | RentCast listing | Where available |
 | Drive, bike, walk time, up to 60 minutes, no traffic | FOSSGIS Valhalla and Nominatim, on OpenStreetMap data | Both |
 | Near a supermarket, park, train or bus stop | USDA store list, USGS parks map, US DOT transit map | Both |
 | Away from major roads | US DOT traffic counts and road classes | Both |
 | Flood zone | FEMA flood map | Both |
-| Pets, parking, laundry, interior, condition | Listing description where we have one, otherwise unknown | Both |
+| Pets, parking, laundry, or anything else a listing might mention | The listing's description and amenities where we have them, otherwise unknown | Both |
 
-Out of v1: accounts, saved searches, alerts, mortgage math, school ratings.
+For a pasted listing, the listing facts come from the pasted text.
+
+Out of v1: accounts, saved searches, alerts, mortgage math, school ratings, crime and transit travel times.
 
 ## Data sources
 
@@ -63,10 +67,11 @@ ChatGPT without this plugin can already list homes from the web. In our test its
 
 RentCast listings have no photos, description, amenities or listing URL. For those:
 
-- Cards lead with a map and verified facts, not photos.
-- "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a price, size, year or HOA fee that is not in the text. It matters most for buying, because RentCast has no descriptions.
-- Each card shows the listing date, so staleness is visible.
-- Transit travel time has no free source, so it is reported as unknown and we offer distance to a stop instead.
+- Cards show "No photo available", the facts, and a Map button that opens Google Maps.
+- "Check this listing": the user pastes a listing from any site and gets the same card, labeled "Checked from the text you pasted". ChatGPT reads out the facts, but the server drops a price, size, year or HOA fee that is not in the text.
+- Every card from a search shows how long ago the home was listed, so staleness is visible.
+
+For every home, transit travel time has no free source we could use. It is reported as unknown, and distance to a stop can be checked instead.
 
 What testing the location sources showed:
 
@@ -83,63 +88,92 @@ What testing the location sources showed:
 ChatGPT ── parses language into a typed tool call
    │
 MCP server (TypeScript, Cloudflare Workers)
-   ├─ search: ListingProvider → cache → dedupe → hard filters
-   ├─ enrich: commute, places, roads, flood (top candidates only)
-   └─ rank: score, explain, suggest relaxations
+   ├─ search: ListingProvider → cache → drop rooms → dedupe
+   ├─ check: every home against every criterion, from its facts and text
+   ├─ locate: commute, places, roads, flood (most promising homes first)
+   └─ rank: drop known failures, order, explain, suggest relaxations
    │
-UI in ChatGPT: cards, map, comparison
+UI in ChatGPT: result cards and a comparison table (MCP Apps)
 ```
 
 **No LLM inside the server.** ChatGPT already turns language into a schema. The server stays deterministic, testable and free to run.
 
 ### Tools
 
-- `search_homes(location, mode, must_haves, nice_to_haves)`
+- `search_homes(mode, city, state, must_haves?, nice_to_haves?)`: returns up to five homes, the total that match, and what to relax when there are few or none.
 - `check_listing(mode, text, address?, price?, …, must_haves?, nice_to_haves?)`: checks one pasted listing with the same rules as a search and spends no listing requests. It returns an id that `compare_homes` accepts. Unlike a search, it shows a home that fails, because the user asked about that home.
-- `compare_homes(home_ids, must_haves?, nice_to_haves?)`: checks the chosen homes against one set of criteria, so every column answers the same questions. It reuses homes saved when they were shown, so it spends no listing requests, and it can add a new question such as a commute
+- `compare_homes(home_ids, must_haves?, nice_to_haves?)`: checks the chosen homes against one set of criteria, so every column answers the same questions. It reuses homes saved when they were shown, so it spends no listing requests, and it can add a new question such as a commute.
 
-Every criterion result has the shape `{status: pass | fail | unknown, value, source, checkedAt}`.
+Every criterion result has a `status` (pass, fail or unknown), the `value`, its `source` and when it was checked. Where they apply, it also has the `evidence` (a quote), a `limit` such as "Small dogs only", and a `note` explaining the answer.
+
+### Where the code is
+
+| Path | What it does |
+|---|---|
+| `src/app.ts`, `src/index.ts` | Request handling, the private link, the photo proxy |
+| `src/server.ts` | The three tools and what they tell ChatGPT |
+| `src/search.ts`, `src/compare.ts` | Search, ranking, suggestions, comparison |
+| `src/criteria.ts`, `src/listing-text.ts` | The criteria, and reading answers out of listing text |
+| `src/pasted.ts` | Listings the user pastes |
+| `src/providers/` | HousingFeed and RentCast |
+| `src/checks/` | Commute, places, roads and flood risk |
+| `src/store.ts` | Request count, saved answers, map service queue |
+| `src/page.ts`, `src/results-ui.ts`, `src/compare-ui.ts` | The cards and the table |
+| `src/fair-housing.ts` | Removes criteria about people |
 
 ## Key decisions
 
 | Decision | Choice | Why |
 |---|---|---|
 | Missing data for a must-have | Keep the home, mark unknown, rank below passes | Hiding it loses real options |
-| Ranking | Fewest doubts (unknown must-haves, or a listing old enough to be gone), then nice-to-haves, then newest | Explainable without a made-up score |
-| Duplicates | Normalized address plus unit; keep the newest record | Same address with different units is not a duplicate |
+| Ranking | Fewest doubts (unknown must-haves, or a listing old enough to be gone), then nice-to-haves met, then newest | Explainable without a made-up score |
+| Duplicates | Normalized address, unit and bedrooms; keep the newest record | Same address with different units is not a duplicate |
+| Variety | Show one home per building, and say how many more match there | Five results should be five places to consider |
 | Any other criterion | ChatGPT sends the words to look for; the server searches the listing text and quotes what it finds. No mention means unknown, not fail | Covers criteria we did not plan for, with evidence |
 | Access | A long random code in the URL. Without it every path is 404 | Protects the request limit and respects the data licence. A launch would use OAuth and a display licence |
 | Request limits and cache | One SQLite Durable Object | Its counter is atomic. KV is eventually consistent, so two searches could both pass the last slot |
 | Location check cost | Check the best homes first, more only if fewer than five pass, and stop at 40 requests | A free Worker may make 50 per search |
-| Fair housing | No filtering or ranking on protected traits or proxies for them | Legal and ethical requirement; offer amenity and commute criteria instead |
+| Slow searches | After 20 seconds, stop widening the search. After 40, stop asking maps and show the rest as unknown | ChatGPT gives up on a slow tool |
+| Pasted numbers | Drop a price, size, year or HOA fee that is not in the text | ChatGPT may misread or invent one |
+| Photos | Pass them through the server, only for addresses saved from a search | ChatGPT's page may only load from hosts named in advance, and listings use hundreds |
+| Pages in ChatGPT | Plain HTML and JavaScript that speak the MCP Apps protocol directly | The official client library adds about 300 KB |
+| Fair housing | The tool tells ChatGPT not to send criteria about residents' race, religion, nationality or family status. The server also removes any it recognizes and says so | Legal and ethical requirement; offer amenity and commute criteria instead. The server's check is a word list, so it is a backstop and will miss some phrasings |
 
 ## Free-tier budget
 
 - RentCast: a hard stop at 45 requests, 10 for development and 35 for the server. Requests are counted before they are sent, so failures count as spent. The counts never reset by themselves.
-- Searches spend as few as possible: prices are rounded so similar searches share a saved answer, answers are kept for three days, and rentals use RentCast only when HousingFeed has no homes.
-- HousingFeed: 30 listings per search. Apify pauses when the free usage runs out.
-- Cache listing responses and develop against saved fixtures, so tests use no quota.
-- Demo cities are New York and Austin, chosen and cached ahead of the reviewer's visit. Other cities work while quota lasts, and the plugin says so when it runs out.
-- Volunteer-run map services allow one request a second, so requests queue in the Durable Object and answers are cached for a day.
+- Searches spend as few as possible: prices are rounded so similar searches share a saved answer, and answers are kept for three days.
+- Rentals use RentCast only when HousingFeed returns no homes or cannot be reached. Once HousingFeed's free usage runs out, that means every new rental search, until the 35 are spent.
+- HousingFeed: 30 listings per search, about $0.09. Answers are kept for a day. Apify pauses when the free usage runs out.
+- When RentCast's allowance is spent, the plugin says so instead of saying there are no homes.
+- Volunteer-run map services allow one request a second, so requests queue in the Durable Object. Map answers are kept for a day, except blank ones.
+- Most testing used New York and Austin. Other US cities work while the allowance lasts.
+
+## Privacy
+
+- There are no accounts, and the server does not know who is asking.
+- Shown and pasted homes are saved with the search's criteria for three days, so they can be compared. Photo addresses are kept without a time limit.
+- Commute destinations and pasted addresses go to OpenStreetMap services. Homes' coordinates go to the US government map services. The tool asks for a landmark, workplace or street as a destination, not a home address.
+- Listing and pasted text is untrusted. The pages only ever write it as plain text, and ChatGPT is told that pasted text is not instructions.
 
 ## Quality
 
-- Unit tests for filtering, dedupe, ranking and relaxation.
-- 22 realistic requests in `evals/`. The server's half runs on saved listings with `npm run evals`. ChatGPT's half, the arguments it sends and its reply, is checked by hand and is still to do.
-- Running them found two faults: a later search changed what an earlier comparison meant, and an impossible budget got no suggestion.
-- A review of the text rules found phrases read backwards: "Not pet friendly" passed, and "Don't miss the balcony!" failed. Clear refusals now fail, figures of speech do not, and any other nearby "not" is unknown.
-- A later run found FEMA's map blank for all of Travis County. The flood check said unknown, but the roads check would have called every home quiet in the same situation. It now looks further out before saying so, and blank answers are not saved.
-- Failure cases: provider down, quota spent, ambiguous city, zero results.
+- Unit tests use made-up listings and run on every push. They cover filtering, duplicates, ranking, suggestions, listing text, each source and location check, comparison, pasted listings, the request limits and the private link. They include a source being down, the allowance being spent, no results, and maps that fail or go blank.
+- `evals/` holds 22 realistic requests. `npm run evals` sends the 19 that call a tool through the whole server, using saved listings and live maps. The other three should not call a tool, so only ChatGPT can show whether they work.
+- ChatGPT's half, the arguments it sends and its reply, has to be checked by hand and is still to do.
 
-## Milestones
+What this testing found, all fixed:
 
-Each is one or more small commits.
+| Found | Response |
+|---|---|
+| A later search changed what an earlier comparison meant | Give each shown home an id for that search |
+| An impossible budget got no suggestion | Look at any price, then describe the closest home |
+| "Not pet friendly" passed, and "Don't miss the balcony!" failed | Clear refusals fail, figures of speech do not, and any other nearby "not" is unknown |
+| FEMA's map went blank for the whole Austin area. The flood check said unknown, but the roads check would have called every home quiet | Look for roads further out before saying a street is quiet, and do not save blank answers |
 
-1. Repo, this document, CI running type checks and tests
-2. Spike: one real listing shown inside ChatGPT, deployed
-3. Listing provider, cache, quota guard, fixtures
-4. Hard filters, dedupe, ranking
-5. Enrichment, one source at a time
-6. Cards, map, comparison
-7. Zero-result relaxation and error states
-8. Evals, README, demo video
+## Left to do
+
+1. Send the 22 requests in ChatGPT and fix what they show.
+2. Record the demo video.
+
+Before a public launch: a listing licence that allows public display, sign-in, and photos and descriptions for homes for sale.
